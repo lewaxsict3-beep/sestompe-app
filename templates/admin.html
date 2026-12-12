@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>sestompe — Yönetim, Üyelik &amp; Temp-Mail Havuzu</title>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('sestompe_theme');
+    var theme = (saved === 'light' || saved === 'dark' || saved === 'sand')
+      ? saved
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css?v={{ v }}">
+<style>
+  .admin-wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 1080px;
+    margin: 24px auto;
+    padding: 0 14px 60px;
+  }
+  .admin-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: var(--shadow-modal);
+    animation: viewEnter 0.2s ease-out both;
+  }
+  .admin-head {
+    padding: 15px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-sidebar);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .admin-body {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .admin-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .prov-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .prov-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 12px 13px;
+    font-size: 12px;
+  }
+  .vip-grant-row {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .msg-thread-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 13px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .msg-thread-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .msg-item {
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    border: 1px solid var(--border);
+  }
+  .msg-item.user {
+    background: var(--bg-surface);
+  }
+  .msg-item.admin {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+  }
+  @media (max-width: 768px) {
+    .admin-wrap { margin: 10px auto; padding: 0 8px 40px; }
+    .admin-body { padding: 12px; }
+    .admin-box { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient-canvas" aria-hidden="true">
+  <div class="ambient-orb ambient-orb-1"></div>
+  <div class="ambient-orb ambient-orb-2"></div>
+  <div class="ambient-grid"></div>
+</div>
+
+<div class="admin-wrap">
+  <div class="admin-panel">
+    <div class="admin-head">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div class="brand-mark">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <strong style="font-size:15.5px">sestompe Yönetim Paneli</strong>
+        <span class="brand-tag">ADMIN</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div class="theme-switcher" id="btnThemeToggle" role="group" aria-label="Tema Seçimi">
+          <button type="button" class="theme-dot-btn active" data-theme-choice="dark" onclick="applyTheme('dark')" title="Koyu Siyah Tema" aria-pressed="true">
+            <span class="theme-swatch sw-dark"></span>
+            <span class="theme-dot-lbl">Siyah</span>
+          </button>
+          <button type="button" class="theme-dot-btn" data-theme-choice="light" onclick="applyTheme('light')" title="Modern Beyaz Tema" aria-pressed="false">
+            <span class="theme-swatch sw-light"></span>
+            <span class="theme-dot-lbl">Beyaz</span>
+          </button>
+          <button type="button" class="theme-dot-btn" data-theme-choice="sand" onclick="applyTheme('sand')" title="Ten Rengi Tema" aria-pressed="false">
+            <span class="theme-swatch sw-sand"></span>
+            <span class="theme-dot-lbl">Ten</span>
+          </button>
+        </div>
+        <a href="/" class="btn btn-sm">← Siteye Dön</a>
+        <a href="/admin/logout" class="btn btn-sm">Çıkış Yap</a>
+      </div>
+    </div>
+
+    <div class="admin-body">
+      <div class="status-banner" id="err" style="margin:0"></div>
+      <div id="toast" style="display:none;padding:10px 14px;border-radius:10px;background:var(--emerald-bg);border:1px solid rgba(16,185,129,0.38);color:var(--emerald-text);font-size:13px;font-weight:600"></div>
+
+      <!-- User & VIP Membership Management -->
+      <div class="admin-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div>
+            <strong style="font-size:14.5px">Kullanıcı &amp; VIP Üyelik Yönetimi</strong>
+            <div style="font-size:12px;color:var(--muted)">Kayıt olanlar ücretsiz ön izleme modunda girer. Buradan tek tıkla 1 Gün (200₺), 1 Ay (700₺), 3 Ay (900₺) veya 1 Yıl (2.000₺) üyelik tanımlayabilirsiniz.</div>
+          </div>
+          <span class="badge" id="adminMembersBadge">0 VIP Üye</span>
+        </div>
+
+        <form onsubmit="createAdminUser(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+          <input id="newUserUsername" class="vault-input" style="max-width:155px" placeholder="Kullanıcı adı..." required>
+          <input id="newUserDisplay" class="vault-input" style="max-width:140px" placeholder="Görünen ad">
+          <input id="newUserPass" type="password" class="vault-input" style="max-width:130px" placeholder="Şifre (min 4)" required>
+          <select id="newUserRole" class="select-ctrl">
+            <option value="user">Üye</option>
+            <option value="admin">Yönetici</option>
+          </select>
+          <select id="newUserPlan" class="select-ctrl">
+            <option value="free">Ön İzleme (Ücretsiz)</option>
+            <option value="1d">1 Günlük (200 ₺)</option>
+            <option value="1m">1 Aylık (700 ₺)</option>
+            <option value="3m">3 Aylık (900 ₺)</option>
+            <option value="1y">1 Yıllık (2.000 ₺)</option>
+            <option value="unlimited">Sınırsız VIP</option>
+          </select>
+          <label class="switch-label" style="font-size:11.5px"><input type="checkbox" id="newUserCanRecord" checked> Kayıt Yetkisi</label>
+          <label class="switch-label" style="font-size:11.5px"><input type="checkbox" id="newUserCanViewVault"> Arşiv Logları</label>
+          <button type="submit" class="btn btn-primary btn-sm">Kullanıcı Ekle</button>
+        </form>
+
+        <div class="vault-table-wrap">
+          <table class="vault-table">
+            <thead>
+              <tr>
+                <th>Kullanıcı</th>
+                <th>Üyelik / Kalan Süre</th>
+                <th>Üyelik Tanımla</th>
+                <th>Yetkiler &amp; Veri</th>
+                <th>Hesap</th>
+              </tr>
+            </thead>
+            <tbody id="adminUsersBody">
+              <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">Kullanıcılar yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- In-Site Membership & Contact Inbox -->
+      <div class="admin-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+          <div>
+            <strong style="font-size:14.5px">Site İçi Üyelik Mesajları &amp; Talepler (<span class="mono">@esrabgaaa</span>)</strong>
+            <div style="font-size:12px;color:var(--muted)">Siteden paket seçip yazan üyelerin mesajlarını buradan yanıtlayın ve tek tıkla üyeliğini aktif edin.</div>
+          </div>
+          <span class="badge" id="adminUnreadMsgBadge">0 Yeni Mesaj</span>
+        </div>
+        <div id="adminMessagesWrap" style="display:flex;flex-direction:column;gap:10px">
+          <div style="font-size:12.5px;color:var(--muted)">Mesajlar yükleniyor...</div>
+        </div>
+      </div>
+
+      <!-- Connect Own LivestreamRecorder Account (for Pro/Owned Quotas) -->
+      <div class="admin-box">
+        <strong style="font-size:13.5px">Kendi LivestreamRecorder Hesabını Bağla (Opsiyonel)</strong>
+        <div style="font-size:12px;color:var(--muted);margin:4px 0 10px">
+          Kendi Pro veya kişisel LivestreamRecorder hesabınız varsa buradan bağlayarak Anlar (Moments) aramalarında kendi hesabınızın kotasını kullanabilirsiniz.
+        </div>
+        <form onsubmit="connectOwnLsrAccount(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="lsrEmail" type="email" class="vault-input" style="flex:1;min-width:180px" placeholder="E-posta..." required>
+          <input id="lsrPassword" type="password" class="vault-input" style="flex:1;min-width:150px" placeholder="Şifre..." required>
+          <button type="submit" id="btnLsrConnect" class="btn btn-emerald btn-sm">Hesabı Bağla</button>
+        </form>
+      </div>
+
+      <div class="admin-box" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div style="display:flex;align-items:center;gap:9px">
+          <span id="accDot" style="width:9px;height:9px;border-radius:50%;background:var(--emerald);display:inline-block"></span>
+          <strong id="accText">Hesap kontrol ediliyor...</strong>
+        </div>
+        <span class="badge badge-emerald" id="standbyBadge">Yedek kontrol ediliyor...</span>
+      </div>
+
+      <div class="admin-box" id="adminAccountDetails" style="font-size:13px;color:var(--muted);line-height:1.9"></div>
+
+      <div class="admin-box">
+        <strong style="font-size:13px">Aktif Sınırsız Temp-Mail API Sağlayıcıları (Otomatik Rotasyon)</strong>
+        <div class="prov-grid" id="providersGrid"></div>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <select id="selProvider" class="select-ctrl">
+          <option value="">Hazır Yedekten Anında Geç (Otomatik)</option>
+          <option value="temp-mail.io">temp-mail.io ile Yeni Aç</option>
+          <option value="tempmail.plus">tempmail.plus ile Yeni Aç</option>
+          <option value="catchmail.io">catchmail.io ile Yeni Aç</option>
+          <option value="mail.tm">mail.tm ile Yeni Aç</option>
+          <option value="mail.gw">mail.gw ile Yeni Aç</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="btnSwitchAcc" onclick="switchNewTempAccount()">Yeni Temp-Mail Hesabına Geç</button>
+        <button class="btn btn-sm" onclick="refreshServerActions()">Action ID Yenile</button>
+        <button class="btn btn-sm" onclick="clearServerCache()">Önbelleği Temizle (<span id="adminCacheCount">0</span>)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function applyTheme(t) {
+  const theme = ['dark', 'light', 'sand'].includes(t) ? t : 'dark';
+  document.documentElement.setAttribute('data-theme', theme);
+  try { localStorage.setItem('sestompe_theme', theme); } catch (e) {}
+  document.querySelectorAll('#btnThemeToggle [data-theme-choice]').forEach(btn => {
+    const on = btn.dataset.themeChoice === theme;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  const order = ['dark', 'light', 'sand'];
+  applyTheme(order[(order.indexOf(cur) + 1) % order.length]);
+}
+applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
+function showError(msg) {
+  const el = document.getElementById('err');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
+
+function escHtml(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function fmtShortDate(iso) {
+  if (!iso) return '-';
+  try {
+    return new Date(iso).toLocaleString('tr-TR', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    return iso;
+  }
+}
+
+async function loadAccountStatus() {
+  try {
+    const r = await fetch('/api/account');
+    if (r.status === 401) { window.location.reload(); return; }
+    const j = await r.json();
+    const txt = document.getElementById('accText');
+    const dot = document.getElementById('accDot');
+    const sb = document.getElementById('standbyBadge');
+    const cc = document.getElementById('adminCacheCount');
+    const det = document.getElementById('adminAccountDetails');
+    const pg = document.getElementById('providersGrid');
+    if (cc) cc.textContent = j.cacheCount || 0;
+
+    if (j.email) {
+      txt.textContent = `Aktif: ${j.email} (${j.username})`;
+      dot.style.background = j.authenticated ? 'var(--emerald)' : 'var(--amber)';
+    } else {
+      txt.textContent = 'Hesap yok';
+      dot.style.background = 'var(--crimson)';
+    }
+    if (j.standbyReady) {
+      sb.textContent = `Hazır Yedek Havuzu: ${j.standbyCount}/${j.standbyTarget}`;
+      sb.className = 'badge badge-emerald';
+    } else if (j.standbyWarming) {
+      sb.textContent = `Yedek hazırlanıyor (${j.standbyCount}/${j.standbyTarget})...`;
+      sb.className = 'badge badge-amber';
+    } else {
+      sb.textContent = 'Yedek Beklemede';
+      sb.className = 'badge';
+    }
+
+    if (det) {
+      const sbListHtml = (j.standbyList || []).map((s, idx) =>
+        `#${idx + 1} <code class="mono">${s.email}</code> (${s.provider || 'auto'})`
+      ).join(' · ') || 'Hazırlanıyor...';
+      det.innerHTML = `
+        <div><strong>Aktif E-Posta:</strong> <code class="mono">${j.email || '-'}</code> · <strong>Kullanıcı:</strong> ${j.username || '-'} · <strong>Şifre:</strong> <code class="mono">${j.password || '-'}</code></div>
+        <div><strong>JWT Çerezi:</strong> ${j.authenticated ? 'Aktif (strapi_jwt2)' : 'Yok'} · <strong>Sağlayıcı:</strong> ${j.mail_provider || j.mail_api || '-'} · <strong>Toplam Bulut Takip:</strong> ${j.trackedCount || 0} yayıncı</div>
+        <div><strong>Hazır Yedekler (${j.standbyCount}/${j.standbyTarget}):</strong> ${sbListHtml}</div>
+      `;
+    }
+
+    if (pg && j.providers) {
+      pg.innerHTML = j.providers.map(p => `
+        <div class="prov-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <strong>${p.name}</strong>
+            <span style="color:${p.status === 'ready' ? 'var(--emerald-text)' : 'var(--amber-text)'}">${p.status === 'ready' ? 'Aktif' : `Cooldown (${p.cooldownRemaining}s)`}</span>
+          </div>
+          <div style="color:var(--muted);font-size:11px;margin-bottom:4px">${p.desc}</div>
+          <div class="mono" style="color:var(--muted);font-size:11px">Başarılı: <strong style="color:var(--emerald-text)">${p.ok}</strong> · Hata: <strong>${p.fail}</strong></div>
+        </div>
+      `).join('');
+    }
+  } catch (e) {}
+}
+
+async function switchNewTempAccount() {
+  const btn = document.getElementById('btnSwitchAcc');
+  const prov = document.getElementById('selProvider').value;
+  btn.disabled = true;
+  const orig = btn.textContent;
+  btn.textContent = 'Geçiliyor...';
+  showError('');
+  try {
+    const r = await fetch('/api/account/new', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: prov }),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Hesap değiştirilemedi');
+    await loadAccountStatus();
+    showToast(`Yeni Temp Mail hesabına geçildi: ${j.email} [${j.mail_provider || 'auto'}] — Süre: ${j.elapsed} sn`);
+  } catch (e) {
+    showError('Oturum yenileme hatası: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+}
+
+async function refreshServerActions() {
+  showToast('Next.js Action ID\'leri taranıyor...');
+  try {
+    const r = await fetch('/api/admin/refresh-actions', { method: 'POST' });
+    const j = await r.json();
+    if (j.ok) showToast('Tüm Action ID\'leri başarıyla güncellendi.');
+  } catch (e) {
+    showError('Action tarama hatası: ' + e.message);
+  }
+}
+
+async function clearServerCache() {
+  await fetch('/api/admin/clear-cache', { method: 'POST' });
+  await loadAccountStatus();
+  showToast('Video ve akış önbelleği temizlendi.');
+}
+
+async function loadAdminUsers() {
+  try {
+    const r = await fetch('/api/admin/users');
+    if (r.status === 401 || r.status === 403) return;
+    const j = await r.json();
+    if (!j.ok) return;
+    const users = j.users || [];
+    const vipCount = users.filter(u => u.role !== 'admin' && u.isMember).length;
+    const mb = document.getElementById('adminMembersBadge');
+    if (mb) {
+      mb.textContent = `${vipCount} Aktif VIP · ${users.length} Toplam`;
+      mb.className = vipCount > 0 ? 'badge badge-emerald' : 'badge';
+    }
+    const body = document.getElementById('adminUsersBody');
+    if (!body) return;
+    if (!users.length) {
+      body.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:14px">Kayıtlı kullanıcı yok.</td></tr>';
+      return;
+    }
+    body.innerHTML = users.map(u => {
+      const mem = u.membership || {};
+      const memBadgeCls = u.role === 'admin'
+        ? 'badge-emerald'
+        : (mem.active ? 'badge-emerald' : (mem.expired ? 'badge-live' : 'badge-amber'));
+      const perms = u.permissions || {};
+      const isPrimary = u.id === 'admin';
+      const susp = u.status === 'suspended';
+      return `
+        <tr>
+          <td>
+            <strong>@${escHtml(u.username)}</strong>
+            <span class="badge" style="margin-left:4px">${u.role === 'admin' ? 'ADMİN' : 'ÜYE'}</span>
+            ${susp ? '<span class="badge badge-live" style="margin-left:4px">ASKIDA</span>' : ''}
+            <div style="font-size:11px;color:var(--muted)">${escHtml(u.displayName)}${u.note ? ' · ' + escHtml(u.note) : ''}</div>
+          </td>
+          <td>
+            <span class="badge ${memBadgeCls}">${escHtml(mem.planName || 'Ön İzleme')}</span>
+            <div class="mono" style="font-size:11px;color:var(--muted);margin-top:3px">Kalan: ${escHtml(mem.remainingText || '-')}</div>
+          </td>
+          <td>
+            ${isPrimary ? '<span style="font-size:11.5px;color:var(--muted)">Sınırsız Yönetici</span>' : `
+              <div class="vip-grant-row">
+                <button type="button" class="btn btn-xs btn-emerald-soft" onclick="grantMembership('${escHtml(u.id)}','1d')">+1G</button>
+                <button type="button" class="btn btn-xs btn-emerald-soft" onclick="grantMembership('${escHtml(u.id)}','1m')">+1A</button>
+                <button type="button" class="btn btn-xs btn-emerald-soft" onclick="grantMembership('${escHtml(u.id)}','3m')">+3A</button>
+                <button type="button" class="btn btn-xs btn-emerald-soft" onclick="grantMembership('${escHtml(u.id)}','1y')">+1Y</button>
+                <button type="button" class="btn btn-xs" onclick="grantMembership('${escHtml(u.id)}','unlimited')">Sınırsız</button>
+                ${mem.active ? `<button type="button" class="btn btn-xs btn-danger-soft" onclick="grantMembership('${escHtml(u.id)}','free')">Kaldır</button>` : ''}
+              </div>
+            `}
+          </td>
+          <td>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px">
+              <button type="button" class="btn btn-xs ${perms.canRecord !== false ? 'btn-emerald-soft' : ''}" ${isPrimary ? 'disabled' : ''}
+                onclick="toggleUserPerm('${escHtml(u.id)}', 'canRecord', ${perms.canRecord !== false ? 'false' : 'true'})">Kayıt: ${perms.canRecord !== false ? 'Açık' : 'Kapalı'}</button>
+              <button type="button" class="btn btn-xs ${perms.canViewVault ? 'btn-emerald-soft' : ''}" ${isPrimary ? 'disabled' : ''}
+                onclick="toggleUserPerm('${escHtml(u.id)}', 'canViewVault', ${perms.canViewVault ? 'false' : 'true'})">Arşiv: ${perms.canViewVault ? 'Açık' : 'Kapalı'}</button>
+            </div>
+            <div class="mono" style="font-size:11px;color:var(--muted)">${u.trackedCount || 0} takip · ${u.favoriteCreatorsCount || 0} fav</div>
+          </td>
+          <td>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              ${!isPrimary && susp ? `<button type="button" class="btn btn-emerald btn-xs" onclick="setAdminUserStatus('${escHtml(u.id)}', 'approved')">Aç</button>` : ''}
+              ${!isPrimary && !susp ? `<button type="button" class="btn btn-xs" onclick="setAdminUserStatus('${escHtml(u.id)}', 'suspended')">Askıya Al</button>` : ''}
+              ${!isPrimary ? `<button type="button" class="btn btn-danger-soft btn-xs" onclick="deleteAdminUser('${escHtml(u.id)}')">Sil</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (e) {}
+}
+
+async function grantMembership(uid, planId, extend = true) {
+  showError('');
+  try {
+    const r = await fetch(`/api/admin/users/${encodeURIComponent(uid)}/membership`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: planId, extend }),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Üyelik güncellenemedi');
+    const mem = (j.user && j.user.membership) || {};
+    showToast(`@${j.user.username} üyeliği güncellendi: ${mem.planName} (${mem.remainingText})`);
+    await loadAdminUsers();
+    await loadAdminMessages();
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+async function createAdminUser(e) {
+  e.preventDefault();
+  showError('');
+  try {
+    const r = await fetch('/api/admin/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('newUserUsername').value.trim(),
+        displayName: document.getElementById('newUserDisplay').value.trim(),
+        password: document.getElementById('newUserPass').value,
+        role: document.getElementById('newUserRole').value,
+        plan: document.getElementById('newUserPlan').value,
+        permissions: {
+          canRecord: document.getElementById('newUserCanRecord').checked,
+          canDownload: true,
+          canViewVault: document.getElementById('newUserCanViewVault').checked,
+        },
+      }),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Kullanıcı eklenemedi');
+    e.target.reset();
+    document.getElementById('newUserCanRecord').checked = true;
+    showToast(`@${j.user.username} oluşturuldu.`);
+    await loadAdminUsers();
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+async function setAdminUserStatus(uid, status) {
+  showError('');
+  const r = await fetch(`/api/admin/users/${encodeURIComponent(uid)}/update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
+  const j = await r.json();
+  if (!j.ok) { showError(j.error || 'Güncellenemedi'); return; }
+  showToast('Kullanıcı durumu güncellendi.');
+  await loadAdminUsers();
+}
+
+async function toggleUserPerm(uid, key, nextVal) {
+  showError('');
+  const r = await fetch(`/api/admin/users/${encodeURIComponent(uid)}/update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ permissions: { [key]: Boolean(nextVal) } }),
+  });
+  const j = await r.json();
+  if (!j.ok) { showError(j.error || 'Yetki güncellenemedi'); return; }
+  showToast('Kullanıcı yetkisi güncellendi.');
+  await loadAdminUsers();
+}
+
+async function deleteAdminUser(uid) {
+  showError('');
+  const r = await fetch(`/api/admin/users/${encodeURIComponent(uid)}/delete`, { method: 'POST' });
+  const j = await r.json();
+  if (!j.ok) { showError(j.error || 'Silinemedi'); return; }
+  showToast('Kullanıcı silindi.');
+  await loadAdminUsers();
+}
+
+const PLAN_LABELS = { '1d': '1 Günlük (200₺)', '1m': '1 Aylık (700₺)', '3m': '3 Aylık (900₺)', '1y': '1 Yıllık (2.000₺)' };
+
+async function loadAdminMessages() {
+  try {
+    const r = await fetch('/api/admin/messages');
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j.ok) return;
+    const threads = j.threads || [];
+    const badge = document.getElementById('adminUnreadMsgBadge');
+    if (badge) {
+      badge.textContent = `${j.unreadTotal || 0} Yeni Mesaj`;
+      badge.className = (j.unreadTotal || 0) > 0 ? 'badge badge-amber' : 'badge';
+    }
+    const wrap = document.getElementById('adminMessagesWrap');
+    if (!wrap) return;
+    if (!threads.length) {
+      wrap.innerHTML = '<div style="font-size:12.5px;color:var(--muted)">Henüz site içi mesaj veya üyelik talebi yok.</div>';
+      return;
+    }
+    wrap.innerHTML = threads.map(th => {
+      const mem = th.membership || {};
+      const reqPlan = th.latestPlanId || '';
+      return `
+        <div class="msg-thread-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <strong>@${escHtml(th.username)}</strong>
+              <span class="badge ${mem.active ? 'badge-emerald' : 'badge-amber'}">${escHtml(mem.planName || 'Ön İzleme')}</span>
+              ${reqPlan ? `<span class="badge badge-mono">Talep: ${escHtml(PLAN_LABELS[reqPlan] || reqPlan)}</span>` : ''}
+              ${th.unreadCount ? `<span class="badge badge-live">${th.unreadCount} Okunmamış</span>` : ''}
+            </div>
+            ${reqPlan ? `
+              <button type="button" class="btn btn-emerald btn-xs" onclick="replyAndGrant('${escHtml(th.userId)}', '${escHtml(reqPlan)}')">
+                ${escHtml(PLAN_LABELS[reqPlan] || reqPlan)} Onayla &amp; Yanıtla
+              </button>
+            ` : ''}
+          </div>
+          <div class="msg-thread-list">
+            ${(th.messages || []).map(m => `
+              <div class="msg-item ${m.sender === 'admin' ? 'admin' : 'user'}">
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:2px">
+                  <strong>${m.sender === 'admin' ? 'Yönetici (@esrabgaaa)' : '@' + escHtml(th.username)}</strong>
+                  <span>${fmtShortDate(m.createdAt)}</span>
+                </div>
+                <div>${escHtml(m.text)}</div>
+              </div>
+            `).join('')}
+          </div>
+          <form onsubmit="submitAdminReply(event, '${escHtml(th.userId)}')" style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="vault-input" id="replyInp_${escHtml(th.userId)}" style="flex:1;min-width:180px" placeholder="@${escHtml(th.username)} kullanıcısına yanıt yaz..." required>
+            <button type="submit" class="btn btn-primary btn-xs">Yanıt Gönder</button>
+          </form>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {}
+}
+
+async function submitAdminReply(e, uid) {
+  e.preventDefault();
+  const inp = document.getElementById(`replyInp_${uid}`);
+  const text = (inp ? inp.value : '').trim();
+  if (!text) return;
+  const r = await fetch(`/api/admin/messages/${encodeURIComponent(uid)}/reply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  });
+  const j = await r.json();
+  if (!j.ok) { showError(j.error || 'Yanıt gönderilemedi'); return; }
+  if (inp) inp.value = '';
+  showToast('Yanıt kullanıcıya iletildi.');
+  await loadAdminMessages();
+}
+
+async function replyAndGrant(uid, planId) {
+  const r = await fetch(`/api/admin/messages/${encodeURIComponent(uid)}/reply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      grantPlan: planId,
+      text: `${PLAN_LABELS[planId] || planId} VIP üyeliğiniz aktif edilmiştir. Keyifli kullanımlar!`,
+    }),
+  });
+  const j = await r.json();
+  if (!j.ok) { showError(j.error || 'İşlem başarısız'); return; }
+  showToast('Üyelik tanımlandı ve kullanıcıya onay mesajı gönderildi.');
+  await loadAdminUsers();
+  await loadAdminMessages();
+}
+
+async function connectOwnLsrAccount(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnLsrConnect');
+  btn.disabled = true;
+  const orig = btn.textContent;
+  btn.textContent = 'Bağlanıyor...';
+  showError('');
+  try {
+    const r = await fetch('/api/admin/lsr-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: document.getElementById('lsrEmail').value.trim(),
+        password: document.getElementById('lsrPassword').value,
+      }),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Hesap bağlanamadı');
+    showToast(`Hesap bağlandı: ${j.email}`);
+    document.getElementById('lsrPassword').value = '';
+    await loadAccountStatus();
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+}
+
+setInterval(loadAccountStatus, 5000);
+setInterval(loadAdminMessages, 6000);
+loadAccountStatus();
+loadAdminUsers();
+loadAdminMessages();
+</script>
+</body>
+</html>

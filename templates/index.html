@@ -1,0 +1,1246 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>sestompe — Yayın Arşivi &amp; Bulut Oto-Kayıt</title>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('sestompe_theme');
+    var theme = (saved === 'light' || saved === 'dark' || saved === 'sand')
+      ? saved
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<link rel="stylesheet" href="/static/style.css?v={{ v }}">
+</head>
+<body>
+
+<div class="ambient-canvas" aria-hidden="true">
+  <div class="ambient-orb ambient-orb-1"></div>
+  <div class="ambient-orb ambient-orb-2"></div>
+  <div class="ambient-grid"></div>
+</div>
+
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar(false)"></div>
+
+<!-- Right-Side Slide-Over Account & Studio Drawer (Root-level so never trapped under backdrop) -->
+<aside class="sidebar" id="sidebar" aria-label="Hesap ve Stüdyo Menüsü">
+  <div class="sidebar-header">
+    <div class="drawer-title-group">
+      <div class="brand-mark" style="width:28px;height:28px;border-radius:8px">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+      </div>
+      <div>
+        <div style="font-family:var(--font-display);font-size:15px;font-weight:700;letter-spacing:-0.02em;color:var(--text)">Hesap &amp; Stüdyo</div>
+        <div style="font-size:11px;color:var(--muted)">sestompe 7/24 bulut stüdyosu</div>
+      </div>
+    </div>
+    <button type="button" class="btn btn-ghost btn-icon-sm" onclick="toggleMobileSidebar(false)" aria-label="Menüyü Kapat">
+      <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+
+  <!-- User Identity Card -->
+  <div class="drawer-user-wrap">
+    <div class="user-chip-footer">
+      <div class="user-chip-meta">
+        <span class="user-chip-name" id="sidebarUserName">@...</span>
+        <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+          <span class="badge" id="sidebarUserRole" style="font-size:9.5px;padding:1px 5px">ÜYE</span>
+          <span class="badge" id="sidebarPlanBadge" style="font-size:9.5px;padding:1px 5px">ÖN İZLEME</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px">
+        <a href="/admin" id="btnAdminLink" class="btn btn-ghost btn-icon-sm" style="display:none" title="Yönetim Paneli (/admin)">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </a>
+        <a href="/logout" class="btn btn-ghost btn-icon-sm" title="Çıkış Yap" aria-label="Çıkış Yap">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Secondary Studio Navigation -->
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Stüdyo &amp; Kişisel Arşiv</div>
+
+    <button type="button" class="nav-item drawer-only-mobile-cloud" id="drawerCloudBtn" onclick="switchNav('cloud')">
+      <span class="nav-item-left">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+        <span>Oto-Kayıt Merkezi</span>
+      </span>
+    </button>
+
+    <button type="button" class="nav-item" id="navVault" onclick="switchNav('vault')">
+      <span class="nav-item-left">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span>Kalıcı Arşiv</span>
+      </span>
+      <span style="display:flex;align-items:center;gap:6px">
+        <span class="live-dot" id="navVaultLiveDot" style="display:none;background:var(--emerald)"></span>
+        <span class="nav-count" id="navVaultCount">0</span>
+      </span>
+    </button>
+
+    <button type="button" class="nav-item" id="navSaved" onclick="switchNav('saved')">
+      <span class="nav-item-left">
+        <svg class="icon" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+        <span>Favoriler &amp; Geçmiş</span>
+      </span>
+      <span class="nav-count" id="navSavedCount">0</span>
+    </button>
+  </nav>
+
+  <!-- View Density & Bulk Actions -->
+  <div class="drawer-tools-row">
+    <button type="button" class="btn btn-sm" id="btnGridDensity" onclick="toggleGridDensity()" title="Grid Yoğunluğu" style="flex:1">
+      <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span id="lblGridDensity">Kompakt</span>
+    </button>
+    <button type="button" class="btn btn-emerald btn-sm" id="btnTopLoadAll" style="display:none;flex:1" onclick="loadAllRemainingVideos()">
+      <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      Tümünü Yükle
+    </button>
+  </div>
+
+  <div class="sidebar-watchlist" id="sidebarWatchlistWrap">
+    <div class="nav-section-label">
+      <span>Oto-Kayıt Listesi</span>
+      <button type="button" class="btn btn-ghost btn-xs" onclick="switchNav('cloud')" title="Yeni yayıncı ekle">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Ekle
+      </button>
+    </div>
+    <div class="watchlist-scroll" id="sidebarWatchlist">
+      <div style="padding:12px 10px;font-size:12px;color:var(--muted)">Liste yükleniyor...</div>
+    </div>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-contact-row" style="border-top:none;padding-top:0">
+      <span style="color:var(--muted);font-size:11.5px">Üyelik &amp; Destek:</span>
+      <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="sidebar-contact-link">@esrabgaaa</a>
+    </div>
+  </div>
+</aside>
+
+<div class="toast-banner" id="toastBanner"></div>
+
+<div class="app-shell">
+  <!-- Full-Width Sticky Top Navigation Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="brand" onclick="switchNav('home')">
+          <div class="brand-mark">
+            <svg class="icon" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </div>
+          <span class="brand-name">sestompe</span>
+        </div>
+      </div>
+
+      <!-- Centered Clean Navigation Bar -->
+      <nav class="topnav-pill-dock" aria-label="Ana Menü">
+        <button type="button" class="nav-item active" id="navHome" onclick="switchNav('home')">
+          <span class="nav-item-left">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span>Ana Sayfa</span>
+          </span>
+        </button>
+
+        <button type="button" class="nav-item" id="navExplore" onclick="switchNav('explore')">
+          <span class="nav-item-left">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+            <span>Keşfet</span>
+          </span>
+          <span class="nav-count nav-free-tag" id="navExploreFreeTag" style="display:none;background:var(--emerald-soft);color:var(--emerald-text);border-color:var(--emerald-border)">6×30sn</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navLive" onclick="switchNav('live')">
+          <span class="nav-item-left">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg>
+            <span>Canlı</span>
+          </span>
+          <span class="live-dot"></span>
+        </button>
+
+        <button type="button" class="nav-item" id="navMoments" onclick="switchNav('moments')">
+          <span class="nav-item-left">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
+            <span>Anlar</span>
+          </span>
+          <span class="nav-count" id="navMomentsCount">...</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navCloud" onclick="switchNav('cloud')">
+          <span class="nav-item-left">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            <span>Oto-Kayıt</span>
+          </span>
+          <span style="display:flex;align-items:center;gap:5px">
+            <span class="live-dot" id="navCloudLiveDot" style="display:none"></span>
+            <span class="nav-count" id="navCloudCount">0</span>
+          </span>
+        </button>
+
+        <button type="button" class="nav-item" id="navPricing" onclick="switchNav('pricing')">
+          <span class="nav-item-left">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            <span>VIP</span>
+          </span>
+          <span style="display:flex;align-items:center;gap:4px">
+            <span class="nav-unread-dot" id="navMsgUnreadDot" style="display:none" title="Yeni destek mesajı">0</span>
+            <span class="nav-count" id="navPricingBadge">VIP</span>
+          </span>
+        </button>
+      </nav>
+
+      <!-- Right Controls: Compact Search + 3-Swatch Theme Picker + Account Trigger -->
+      <div class="topbar-right">
+        <div class="search-command">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <select id="selPlatform" class="search-select sr-only-select" onchange="onPlatformSelectChange()" aria-label="Platform">
+            <option value="">Tümü</option>
+            <option value="tiktok">TikTok</option>
+            <option value="kick">Kick</option>
+            <option value="twitch">Twitch</option>
+            <option value="bigo">Bigo Live</option>
+            <option value="youtube">YouTube</option>
+            <option value="tango">Tango</option>
+            <option value="pandalive">PandaLive</option>
+            <option value="afreecatv">AfreecaTV</option>
+            <option value="liveme">LiveMe</option>
+            <option value="mico">Mico</option>
+            <option value="mixch">Mixch</option>
+            <option value="twitcast">TwitCast</option>
+            <option value="joilive">JoiLive</option>
+            <option value="live17">17Live</option>
+            <option value="kwai">Kwai</option>
+            <option value="nimotv">NimoTV</option>
+            <option value="vklive">VK Live</option>
+            <option value="chzzk">CHZZK</option>
+            <option value="younow">YouNow</option>
+          </select>
+          <input id="inpQuery" class="search-input" placeholder="Yayıncı (@kullanici) veya link..." onkeydown="if(event.key==='Enter') triggerSearch()">
+          <button type="button" class="btn btn-primary btn-icon-xs" onclick="triggerSearch()" title="Ara" aria-label="Ara">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+
+        <div class="theme-switcher" id="btnThemeToggle" role="group" aria-label="Tema Seçimi">
+          <button type="button" class="theme-dot-btn active" data-theme-choice="dark" onclick="applyTheme('dark')" title="Siyah Tema" aria-label="Siyah Tema" aria-pressed="true">
+            <span class="theme-swatch sw-dark"></span>
+          </button>
+          <button type="button" class="theme-dot-btn" data-theme-choice="light" onclick="applyTheme('light')" title="Beyaz Tema" aria-label="Beyaz Tema" aria-pressed="false">
+            <span class="theme-swatch sw-light"></span>
+          </button>
+          <button type="button" class="theme-dot-btn" data-theme-choice="sand" onclick="applyTheme('sand')" title="Ten Rengi Tema" aria-label="Ten Rengi Tema" aria-pressed="false">
+            <span class="theme-swatch sw-sand"></span>
+          </button>
+        </div>
+
+        <button type="button" class="btn-account-pill" id="btnTopAccount" onclick="toggleMobileSidebar(true)" aria-label="Hesap ve Stüdyo Menüsü">
+          <span class="top-account-avatar" id="topAccountAvatar">S</span>
+          <span class="top-account-name" id="topAccountName">@...</span>
+          <span class="top-account-dot" id="topAccountDot"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Stage -->
+  <div class="main-shell">
+    <main class="workspace">
+      <div class="status-banner" id="errorBanner"></div>
+
+      <!-- Free Preview / Membership CTA Banner (Shown outside Home/Explore/Pricing to avoid duplication) -->
+      <div class="free-preview-banner" id="freePreviewBanner" style="display:none">
+        <div class="free-preview-copy">
+          <strong>Ön İzleme Modu · Keşfet 6×30sn Ücretsiz</strong>
+          <span><b>Keşfet</b> bölümündeki ilk <b>6</b> videonun <b>30 saniyelik</b> ön gösterimini ücretsiz izleyebilirsiniz. Tam yayınlar, canlı izleme ve oto-kayıt için paket seçin (<b>200 / 700 / 900 / 2.000 TL</b>) veya <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="contact-link">@esrabgaaa</a> ile iletişime geçin.</span>
+        </div>
+        <div class="free-preview-actions">
+          <button type="button" class="btn btn-primary btn-sm" onclick="switchNav('explore')">Keşfet'te 30sn İzle</button>
+          <button type="button" class="btn btn-sm" onclick="switchNav('pricing')">Paketler &amp; Siteden Yaz</button>
+          <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="btn btn-sm btn-telegram">@esrabgaaa</a>
+        </div>
+      </div>
+
+      <!-- Bulk Progress -->
+      <div class="progress-wrap" id="bulkProgressWrap">
+        <span style="font-size:13px;font-weight:700" id="bulkProgressText">Tüm arşiv yükleniyor...</span>
+        <div class="progress-track"><div class="progress-fill" id="bulkProgressFill"></div></div>
+        <button type="button" class="btn btn-xs" onclick="state.cancelBulk=true">Durdur</button>
+      </div>
+
+      <!-- Feed Workspace (Home / Profile / Live / Explore) -->
+      <div id="feedWorkspace">
+        <!-- Explore 6x30s Free Preview Ribbon -->
+        <div class="explore-preview-ribbon" id="explorePreviewRibbon" style="display:none">
+          <div class="explore-preview-ribbon-copy">
+            <span class="badge badge-free-preview">KEŞFET 6×30SN ÜCRETSİZ</span>
+            <span><strong>Keşfet İlk 6 Video Açık:</strong> Üye olmadan yalnızca bu 6 arşivin ilk 30 saniyesini ücretsiz izleyebilirsiniz.</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary btn-xs" onclick="switchNav('pricing')">Tümünü Aç (VIP)</button>
+          </div>
+        </div>
+
+        <!-- Home Cinematic Showcase Stage + Personal Strips -->
+        <section class="home-sections" id="homeSections">
+          <div class="featured-stage">
+            <div class="featured-copy">
+              <div class="featured-eyebrow">
+                <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+                <span>SESTOMPE CANLI STÜDYO</span>
+                <span class="badge badge-live" id="homeLiveSummaryPill" style="display:none">0 CANLI</span>
+              </div>
+              <h1 class="featured-title">
+                Canlı yayınları kaçırma,
+                <span class="featured-title-grad">anında keşfet &amp; kaydet.</span>
+              </h1>
+              <p class="featured-sub">
+                7/24 bulut oto-kayıt, saniye bazlı yapay zeka sahne arama ve Keşfet’te 6×30sn ücretsiz ön izleme.
+              </p>
+              <div class="featured-actions">
+                <button type="button" class="btn btn-primary" onclick="switchNav('explore')">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                  Keşfet’te 6×30sn İzle
+                </button>
+                <button type="button" class="btn" onclick="switchNav('live')">Canlı Yayınları Aç</button>
+                <button type="button" class="btn btn-icon" onclick="loadHomeFeed(true)" title="Akışı Yenile" aria-label="Akışı Yenile">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="featured-visual">
+              <div class="hero-deck" id="homeHeroSpotlight">
+                <div class="hero-deck-card slot-2 is-placeholder"><div class="hero-deck-skel"></div></div>
+                <div class="hero-deck-card slot-1 is-placeholder"><div class="hero-deck-skel"></div></div>
+                <div class="hero-deck-card slot-0 is-placeholder"><div class="hero-deck-skel"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Favorite Creators Quick Strip -->
+          <div id="homeFavCreatorsSection" style="display:none">
+            <div class="section-head">
+              <h2 class="section-title">★ Favori Yayıncılarım</h2>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="openSavedFavoriteCreators()">Tüm Favoriler →</button>
+            </div>
+            <div class="tracked-strip" id="homeFavCreatorsStrip"></div>
+          </div>
+
+          <!-- Followed Watchlist Quick Strip -->
+          <div id="homeTrackedSection" style="display:none">
+            <div class="section-head">
+              <h2 class="section-title">Takip Ettiklerim</h2>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="switchNav('cloud')">Tümünü Yönet →</button>
+            </div>
+            <div class="tracked-strip" id="homeTrackedStrip"></div>
+          </div>
+
+          <!-- Active FFmpeg Direct Recordings Live Strip -->
+          <div id="homeActiveDirectSection" style="display:none">
+            <div class="section-head">
+              <h2 class="section-title">
+                <span class="live-dot"></span>
+                Anlık Canlı Kayıtlar (FFmpeg)
+              </h2>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="switchNav('cloud')">Kayıt Merkezine Git →</button>
+            </div>
+            <div id="homeActiveDirectGrid" class="direct-active-grid"></div>
+          </div>
+
+          <!-- Finished FFmpeg Direct Recordings on Home -->
+          <div id="homeFinishedDirectSection" style="display:none">
+            <div class="section-head">
+              <h2 class="section-title">
+                Otomatik Kaydettiklerim (MP4)
+                <span class="badge badge-emerald" id="homeFinishedDirectBadge">0 Video</span>
+              </h2>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="switchNav('cloud')">Tümünü Gör →</button>
+            </div>
+            <div id="homeFinishedDirectGrid" class="grid compact"></div>
+          </div>
+
+          <!-- Live Now Carousel -->
+          <div id="homeLiveSection" style="display:none">
+            <div class="section-head">
+              <h2 class="section-title">
+                <span class="live-dot"></span>
+                Şu An Canlı
+              </h2>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="switchNav('live')">Tüm Canlılar →</button>
+            </div>
+            <div class="live-carousel" id="homeLiveCarousel"></div>
+          </div>
+
+          <div class="section-head" style="margin-bottom:0">
+            <h2 class="section-title">Güncel &amp; Popüler Yayınlar</h2>
+          </div>
+        </section>
+
+        <!-- Explore -> Full Archive Hint -->
+        <div class="hint-bar" id="exploreCreatorHint">
+          <div style="font-size:13px;color:var(--text-soft)">
+            <strong id="hintCreatorText">@kullanici</strong> yayıncısının Keşfet akışındaki son kayıtları gösteriliyor. Tüm eski yayın arşivi için profile geçebilirsiniz.
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnHintGoProfile">Tüm Arşivi Aç</button>
+        </div>
+
+        <!-- Creator Hero Banner -->
+        <section class="hero-banner" id="profileBanner">
+          <div class="hero-left">
+            <div class="hero-avatar-wrap" id="profAvatarWrap">
+              <div id="profAvatarSlot"></div>
+            </div>
+            <div style="min-width:0">
+              <div class="hero-title-row">
+                <h1 class="hero-name" id="profName">@username</h1>
+                <span class="badge plat-tiktok" id="profPlatform">TIKTOK</span>
+                <span class="badge badge-live" id="profLiveBadge" style="display:none">CANLI KAYITTA</span>
+                <span class="badge" id="profCountry" style="display:none"></span>
+              </div>
+              <div class="hero-kpis">
+                <div class="kpi-item">Toplam Arşiv <strong id="profRecs">0</strong></div>
+                <div class="kpi-item">Yüklenen <strong id="profLoadedCount">0</strong></div>
+                <div class="kpi-item">İzlenme <strong id="profViews">0</strong></div>
+                <div class="kpi-item">Son Yayın <strong id="profLast">-</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <button type="button" class="btn btn-danger-soft btn-sm" id="btnHeroWatchLive" style="display:none" onclick="quickWatchLiveFromProfile()">
+              <span class="live-dot"></span>
+              <span>Canlı İzle</span>
+            </button>
+            <button type="button" class="btn btn-emerald btn-sm" id="btnHeroDirectRecord" onclick="quickDirectRecordFromProfile()" title="Şu an yayındaysa FFmpeg ile doğrudan kaydet">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>
+              <span>Şimdi Kesin Kaydet</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnHeroCloudTrack" onclick="quickTrackFromProfile()">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+              <span>Bulut Oto-Kayda Al</span>
+            </button>
+            <button type="button" class="btn btn-sm" id="btnHeroToggleRecord" style="display:none" onclick="toggleCurrentProfileAutoRecord(this)" title="Bu yayıncının otomatik canlı kaydını duraklat / aç">
+              <span>Oto-Kayıt: Açık</span>
+            </button>
+            <button type="button" class="btn btn-sm fav-star-btn" id="btnHeroFavCreator" onclick="toggleCurrentProfileFavCreator()" title="Favori yayıncılarıma ekle / çıkar">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <span>Favori</span>
+            </button>
+            <button type="button" class="btn btn-sm" id="btnHeroBackfill" onclick="backfillCurrentCreator()" title="Bu yayıncının eksik videolarını Telegram/Drive/S3 arşivinize gönderir">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>Eksikleri Yedekle</span>
+            </button>
+            <button type="button" class="btn btn-sm" id="btnHeroCheckLive" onclick="quickCheckLiveFromProfile()">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg>
+              <span>Canlı Kontrol</span>
+            </button>
+            <button type="button" class="btn btn-emerald-soft btn-sm" id="btnBannerLoadAll" onclick="loadAllRemainingVideos()">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>Tüm Arşivi Yükle</span>
+            </button>
+            <a id="profOrigLink" href="#" target="_blank" rel="noopener" class="btn btn-icon-sm" title="Orijinal Sayfa">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+          </div>
+        </section>
+
+        <!-- Unified Single-Row Feed Controls + Collapsible Filter Drawer -->
+        <div class="feed-controls-bar" id="feedControlsBar">
+          <div class="feed-controls-row">
+            <div class="platform-bar" id="platformBar">
+              <button type="button" class="plat-pill active" data-plat="" onclick="selectPlatformPill('')">Tümü</button>
+              <button type="button" class="plat-pill" data-plat="tiktok" onclick="selectPlatformPill('tiktok')">TikTok</button>
+              <button type="button" class="plat-pill" data-plat="kick" onclick="selectPlatformPill('kick')">Kick</button>
+              <button type="button" class="plat-pill" data-plat="twitch" onclick="selectPlatformPill('twitch')">Twitch</button>
+              <button type="button" class="plat-pill" data-plat="bigo" onclick="selectPlatformPill('bigo')">Bigo Live</button>
+              <button type="button" class="plat-pill" data-plat="youtube" onclick="selectPlatformPill('youtube')">YouTube</button>
+              <button type="button" class="plat-pill" data-plat="tango" onclick="selectPlatformPill('tango')">Tango</button>
+              <button type="button" class="plat-pill" data-plat="liveme" onclick="selectPlatformPill('liveme')">LiveMe</button>
+              <button type="button" class="plat-pill" data-plat="pandalive" onclick="selectPlatformPill('pandalive')">PandaLive</button>
+              <button type="button" class="plat-pill" data-plat="afreecatv" onclick="selectPlatformPill('afreecatv')">AfreecaTV</button>
+              <button type="button" class="plat-pill" data-plat="chzzk" onclick="selectPlatformPill('chzzk')">CHZZK</button>
+              <button type="button" class="plat-pill" data-plat="younow" onclick="selectPlatformPill('younow')">YouNow</button>
+            </div>
+
+            <div class="feed-controls-right">
+              <select id="selSort" class="select-ctrl" onchange="onSortChange()" aria-label="Sıralama">
+                <option value="createdAt:desc">En Yeni Yayınlar</option>
+                <option value="createdAt:asc">En Eski Yayınlar</option>
+                <option value="viewsCount:desc">En Çok İzlenenler</option>
+                <option value="downloadsCount:desc">En Çok İndirilenler</option>
+                <option value="client:duration_desc">En Uzun Süre</option>
+                <option value="client:size_desc">En Büyük Boyut</option>
+              </select>
+
+              <button type="button" class="btn btn-sm btn-filter-toggle" id="btnToggleFilters" onclick="toggleFilterDrawer()">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span>Filtreler</span>
+                <span class="filter-active-dot" id="filterActiveDot" style="display:none"></span>
+              </button>
+            </div>
+          </div>
+
+          <section class="toolbar filter-drawer" id="filterDrawer">
+            <div class="toolbar-left">
+              <div class="seg-group">
+                <button type="button" class="seg-btn active" data-min-dur="0" onclick="setMinDuration(0, this)">Tümü</button>
+                <button type="button" class="seg-btn" data-min-dur="600" onclick="setMinDuration(600, this)">10+ dk</button>
+                <button type="button" class="seg-btn" data-min-dur="1800" onclick="setMinDuration(1800, this)">30+ dk</button>
+                <button type="button" class="seg-btn" data-min-dur="3600" onclick="setMinDuration(3600, this)">1+ Saat</button>
+              </div>
+
+              <button type="button" class="pill-toggle" id="chipMultipart" onclick="toggleMultipartOnly()">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+                Çok Partlı
+              </button>
+            </div>
+
+            <div class="toolbar-right">
+              <label class="switch-label">
+                <input type="checkbox" id="chkInfinite" checked onchange="state.autoInfinite=this.checked">
+                Sonsuz Akış
+              </label>
+              <div class="summary-counter" id="resultSummary">Hazırlanıyor...</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Skeleton Loading Grid -->
+        <section class="grid" id="skeletonGrid" style="display:none">
+          <div class="skeleton-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-circle"></div><div class="skel-lines"><div class="skel-line w-60"></div><div class="skel-line w-40"></div></div></div></div>
+          <div class="skeleton-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-circle"></div><div class="skel-lines"><div class="skel-line w-60"></div><div class="skel-line w-40"></div></div></div></div>
+          <div class="skeleton-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-circle"></div><div class="skel-lines"><div class="skel-line w-60"></div><div class="skel-line w-40"></div></div></div></div>
+          <div class="skeleton-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-circle"></div><div class="skel-lines"><div class="skel-line w-60"></div><div class="skel-line w-40"></div></div></div></div>
+          <div class="skeleton-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-circle"></div><div class="skel-lines"><div class="skel-line w-60"></div><div class="skel-line w-40"></div></div></div></div>
+          <div class="skeleton-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-circle"></div><div class="skel-lines"><div class="skel-line w-60"></div><div class="skel-line w-40"></div></div></div></div>
+          <div class="skeleton-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-circle"></div><div class="skel-lines"><div class="skel-line w-60"></div><div class="skel-line w-40"></div></div></div></div>
+          <div class="skeleton-card"><div class="skel-thumb"></div><div class="skel-body"><div class="skel-circle"></div><div class="skel-lines"><div class="skel-line w-60"></div><div class="skel-line w-40"></div></div></div></div>
+        </section>
+
+        <!-- Recordings Grid -->
+        <section class="grid" id="grid"></section>
+
+        <div id="scrollSentinel" style="height:24px;margin-top:8px"></div>
+
+        <div class="footer-load">
+          <button type="button" class="btn btn-primary" id="btnLoadMore" style="display:none;padding:10px 24px" onclick="loadNextPage()">
+            Daha Fazla Yükle (+30)
+          </button>
+          <button type="button" class="btn btn-emerald" id="btnBottomLoadAll" style="display:none;padding:10px 24px" onclick="loadAllRemainingVideos()">
+            Kalan Tüm Videoları Yükle
+          </button>
+        </div>
+      </div>
+
+      <!-- AI Moments & Dialogue Search View -->
+      <section class="moments-workspace" id="momentsView">
+        <div class="moments-spotlight">
+          <div class="moments-spotlight-head">
+            <div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap">
+              <h2>Anlar &amp; Sahne Arama</h2>
+              <span class="badge badge-mono" id="momentsCountBadge">...</span>
+              <span class="badge badge-mono" id="momentsGateBadge" style="display:none"></span>
+            </div>
+            <p>
+              Yayın kayıtlarının içindeki <strong>görsel sahneleri ve konuşma repliklerini</strong> saniye bazında arayın; doğrudan ilgili saniyeye atlayın.
+            </p>
+          </div>
+
+          <div class="moments-search-pill">
+            <svg class="icon icon-md" viewBox="0 0 24 24" style="color:var(--muted);flex-shrink:0"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input
+              type="text"
+              id="momentsQuery"
+              class="moments-search-input"
+              placeholder="Sahne, nesne veya konuşma ara (örn: working out, dancing, makeup)..."
+              onkeydown="if(event.key==='Enter') searchMoments()"
+            >
+            <button type="button" class="btn btn-sm btn-filter-toggle" id="btnToggleMomentsFilters" onclick="toggleMomentsFilterDrawer()">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+              Filtreler
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnMomentsSearch" onclick="searchMoments()">Sahne Ara</button>
+          </div>
+
+          <div class="moments-chips">
+            <span class="moments-chips-label">Popüler:</span>
+            <button type="button" class="moment-chip-btn" onclick="quickMomentSearch('working out')">Spor / Workout</button>
+            <button type="button" class="moment-chip-btn" onclick="quickMomentSearch('dancing')">Dans</button>
+            <button type="button" class="moment-chip-btn" onclick="quickMomentSearch('singing')">Şarkı</button>
+            <button type="button" class="moment-chip-btn" onclick="quickMomentSearch('putting on makeup')">Makyaj</button>
+            <button type="button" class="moment-chip-btn" onclick="quickMomentSearch('cooking')">Yemek</button>
+            <button type="button" class="moment-chip-btn" onclick="quickMomentSearch('playing video games')">Oyun</button>
+            <button type="button" class="moment-chip-btn" onclick="quickMomentSearch('playing with a pet')">Evcil Hayvan</button>
+          </div>
+
+          <div class="filter-bar moments-filter-drawer" id="momentsFilterDrawer">
+            <div class="filter-group">
+              <select id="momentsKind" class="select-ctrl" aria-label="Arama Türü" onchange="onMomentsFilterChange()">
+                <option value="visual" selected>Görsel Sahneler (Varsayılan)</option>
+                <option value="speech">Konuşma / Altyazı</option>
+                <option value="all">Tümü (Sahne + Altyazı)</option>
+              </select>
+
+              <select id="momentsPlatform" class="select-ctrl" aria-label="Platform" onchange="onMomentsFilterChange()">
+                <option value="">Tüm Platformlar</option>
+                <option value="tiktok">TikTok</option>
+                <option value="twitch">Twitch</option>
+                <option value="kick">Kick</option>
+                <option value="bigo">Bigo</option>
+                <option value="instagram">Instagram</option>
+              </select>
+
+              <select id="momentsSort" class="select-ctrl" aria-label="Sıralama" onchange="onMomentsFilterChange()">
+                <option value="relevance">En Alakalı</option>
+                <option value="newest">En Yeni</option>
+                <option value="oldest">En Eski</option>
+              </select>
+
+              <select id="momentsSens" class="select-ctrl" aria-label="Hassasiyet" onchange="onMomentsFilterChange()">
+                <option value="normal">Normal Hassasiyet</option>
+                <option value="loose">Geniş Eşleşme</option>
+                <option value="strict">Yüksek Kesinlik</option>
+              </select>
+
+              <select id="momentsMinDur" class="select-ctrl" aria-label="Minimum Süre" onchange="onMomentsFilterChange()">
+                <option value="0">Tüm An Süreleri</option>
+                <option value="15">&gt;15 Saniye</option>
+                <option value="30">&gt;30 Saniye</option>
+                <option value="45">&gt;45 Saniye</option>
+                <option value="60">&gt;60 Saniye</option>
+              </select>
+            </div>
+          </div>
+
+          <span class="summary-counter" id="momentsSummaryText" style="text-align:center">Arama yapın veya popüler bir etiket seçin</span>
+          <div class="moments-gate-banner" id="momentsGateBanner" style="display:none;width:100%"></div>
+        </div>
+
+        <section class="grid" id="momentsSkeleton" style="display:none">
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-foot"><div class="skel-line"></div><div class="skel-line sm"></div></div></div>
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-foot"><div class="skel-line"></div><div class="skel-line sm"></div></div></div>
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-foot"><div class="skel-line"></div><div class="skel-line sm"></div></div></div>
+          <div class="skel-card"><div class="skel-thumb"></div><div class="skel-foot"><div class="skel-line"></div><div class="skel-line sm"></div></div></div>
+        </section>
+
+        <section class="grid" id="momentsGrid"></section>
+
+        <div class="footer-load">
+          <button type="button" class="btn btn-primary" id="btnMomentsLoadMore" style="display:none;padding:10px 24px" onclick="loadMoreMoments()">
+            Daha Fazla An Yükle
+          </button>
+        </div>
+      </section>
+
+      <!-- Saved Favorites & Watch History View -->
+      <section class="saved-workspace" id="savedView">
+        <div class="home-head-bar">
+          <div class="home-head-left">
+            <h1 class="home-title">Kayıtlı Yayınlar &amp; Favoriler</h1>
+            <div class="seg-group">
+              <button type="button" class="seg-btn active" id="btnSavedFavCreators" onclick="switchSavedTab('creators')">Favori Yayıncılar</button>
+              <button type="button" class="seg-btn" id="btnSavedFavs" onclick="switchSavedTab('favorites')">Favori Videolar</button>
+              <button type="button" class="seg-btn" id="btnSavedHist" onclick="switchSavedTab('history')">Son İzlediklerim</button>
+            </div>
+          </div>
+          <button type="button" class="btn btn-danger-soft btn-sm" onclick="clearSavedTab()">Listeyi Temizle</button>
+        </div>
+        <div class="grid" id="savedGrid"></div>
+      </section>
+
+      <!-- Cloud Auto-Recorder View -->
+      <section class="cloud-workspace" id="cloudView">
+        <div class="cloud-hero">
+          <div class="cloud-hero-head">
+            <div>
+              <h2>Bulut Oto-Kayıt Merkezi (Sıfır PC Depolama)</h2>
+              <p>
+                İstediğiniz yayıncının adını veya profil linkini ekleyin. Yayın açıldığı anda videolar
+                <strong>bilgisayarınıza değil doğrudan bulut sunucuya</strong> kaydedilir — PC kapalıyken bile
+                7/24 kayıt devam eder. Limit dolduğunda sistem otomatik yeni ücretsiz hesaba geçer.
+              </p>
+            </div>
+            <span class="badge badge-emerald" style="padding:6px 12px;font-size:11.5px">
+              Uzak Sunucuda 7/24 Kayıt
+            </span>
+          </div>
+
+          <div class="cloud-form-row">
+            <select id="cloudPlatform" class="select-ctrl" style="min-width:150px">
+              <option value="tiktok">TikTok</option>
+              <option value="kick">Kick</option>
+              <option value="twitch">Twitch</option>
+              <option value="bigo">Bigo Live</option>
+              <option value="youtube">YouTube</option>
+              <option value="tango">Tango</option>
+              <option value="pandalive">PandaLive</option>
+              <option value="afreecatv">AfreecaTV</option>
+              <option value="liveme">LiveMe</option>
+              <option value="mico">Mico</option>
+              <option value="mixch">Mixch</option>
+              <option value="twitcast">TwitCast</option>
+              <option value="joilive">JoiLive</option>
+              <option value="live17">17Live</option>
+              <option value="kwai">Kwai</option>
+              <option value="nimotv">NimoTV</option>
+              <option value="vklive">VK Live</option>
+              <option value="chzzk">CHZZK</option>
+              <option value="younow">YouNow</option>
+            </select>
+            <input id="cloudUsername" class="cloud-input" placeholder="Yayıncı adı veya TikTok/Kick/Twitch profil linki yapıştır..." onkeydown="if(event.key==='Enter') checkAndTrackCreator()">
+            <button type="button" class="btn" id="btnCloudCheckOnly" onclick="previewCloudCreator()">Kullanıcıyı Kontrol Et</button>
+            <button type="button" class="btn btn-primary" id="btnCloudAddTrack" onclick="checkAndTrackCreator()">Bulutta Oto-Kayda Al</button>
+          </div>
+
+          <div class="cloud-preview-box" id="cloudPreviewBox"></div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <h3 style="margin:0;font-size:16px;font-weight:700">Takip Edilen &amp; Otomatik Kaydedilen Yayıncılar</h3>
+          <button type="button" class="btn btn-sm" onclick="refreshAllTrackedLive()">Tümünün Canlı Durumunu Kontrol Et</button>
+        </div>
+
+        <div class="cloud-grid" id="cloudTrackedGrid"></div>
+
+        <!-- Direct Guaranteed Recorder Engine Controls + Live Proof -->
+        <div class="vault-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <div>
+              <strong style="font-size:15px">Kesin Canlı Kayıt Motoru (7/24 FFmpeg Garantili Kayıt)</strong>
+              <div style="font-size:12px;color:var(--muted)" id="directScanStatusTxt">Hazırlanıyor...</div>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:2px" id="directStoragePath">Kayıt konumu yükleniyor...</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <label class="switch-label">
+                <input type="checkbox" id="directAutoChk" checked onchange="saveDirectConfig()">
+                Otomatik Kesin Kayıt
+              </label>
+              <select id="directIntervalSel" class="select-ctrl" style="padding:5px 8px;font-size:12px" onchange="saveDirectConfig()">
+                <option value="8" selected>Her 8 sn (Ultra Hızlı)</option>
+                <option value="10">Her 10 sn</option>
+                <option value="15">Her 15 sn</option>
+                <option value="30">Her 30 sn</option>
+                <option value="45">Her 45 sn</option>
+                <option value="60">Her 60 sn</option>
+                <option value="120">Her 2 dk</option>
+              </select>
+              <select id="directMaxConcSel" class="select-ctrl" style="padding:5px 8px;font-size:12px" onchange="saveDirectConfig()" title="Eşzamanlı Kayıt Limiti">
+                <option value="0" selected>Eşzamanlı: Sınırsız</option>
+                <option value="4">Maks 4 Yayın</option>
+                <option value="8">Maks 8 Yayın</option>
+                <option value="12">Maks 12 Yayın</option>
+              </select>
+              <label class="switch-label" style="font-size:11.5px">
+                <input type="checkbox" id="directDeleteAfterVaultChk" onchange="saveDirectConfig()">
+                Telegram/Drive'a yüklenince yerelden sil
+              </label>
+              <button type="button" class="btn btn-primary btn-sm" id="btnDirectScanNow" onclick="triggerDirectScanNow()">Şimdi Canlı Tara &amp; Kaydet</button>
+            </div>
+          </div>
+
+          <div class="direct-subhead">
+            <strong>Aktif Canlı Kayıtlar (Anlık Kanıt)</strong>
+            <span class="badge" id="directActiveBadge">0 Aktif</span>
+          </div>
+          <div id="directActiveList" class="direct-active-grid"></div>
+        </div>
+
+        <!-- Finished Direct Recordings -->
+        <div class="vault-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <strong style="font-size:15px">Tamamlanan Kesin Kayıtlarım (MP4)</strong>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-emerald-soft btn-xs" onclick="backupAllDirectRecordings(this)">Tümünü Buluta Gönder</button>
+              <span class="badge" id="directFinishedBadge">0 Video</span>
+            </div>
+          </div>
+          <div class="grid compact" id="directFinishedGrid"></div>
+        </div>
+
+        <!-- Direct Recorder System Logs -->
+        <div class="vault-panel">
+          <strong style="font-size:13.5px">Kesin Kayıt Sistem Günlüğü</strong>
+          <div class="vault-logs" id="directLogs">Kayıt bekleniyor...</div>
+        </div>
+      </section>
+
+      <!-- Permanent Cloud Backup Vault View -->
+      <section class="vault-workspace" id="vaultView">
+        <!-- Top KPIs -->
+        <div class="vault-kpi-grid">
+          <div class="vault-kpi-card">
+            <div class="vault-kpi-label">
+              <span>7/24 Oto-Yedek Motoru</span>
+              <label class="switch-label">
+                <input type="checkbox" id="vaultEnabledChk" onchange="saveVaultEngineSettings()">
+                Aktif
+              </label>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px">
+              <button type="button" class="btn btn-primary btn-sm" id="vaultScanBtn" onclick="triggerVaultScanNow()">Şimdi Tara</button>
+              <select id="vaultIntervalSel" class="select-ctrl" style="padding:5px 8px;font-size:12px" onchange="saveVaultEngineSettings()">
+                <option value="2">Her 2 dk</option>
+                <option value="5">Her 5 dk</option>
+                <option value="10">Her 10 dk</option>
+                <option value="30">Her 30 dk</option>
+              </select>
+            </div>
+            <label class="switch-label" style="font-size:11.5px;margin-top:4px">
+              <input type="checkbox" id="vaultAutoBackfillChk" onchange="saveVaultEngineSettings()">
+              Eski kayıtları da otomatik yedekle
+            </label>
+          </div>
+
+          <div class="vault-kpi-card">
+            <div class="vault-kpi-label"><span>Kalıcı Arşivlenen Video</span></div>
+            <div class="vault-kpi-value" id="vaultKpiArchived">0</div>
+            <div style="font-size:12px;color:var(--muted)">Diskinizde 0 MB kalıcı dosya</div>
+          </div>
+
+          <div class="vault-kpi-card">
+            <div class="vault-kpi-label"><span>Aktarım &amp; Kuyruk</span></div>
+            <div class="vault-kpi-value" id="vaultKpiQueue">0</div>
+            <div style="font-size:12px;color:var(--muted)" id="vaultLastScanTxt">Henüz taranmadı</div>
+          </div>
+
+          <div class="vault-kpi-card">
+            <div class="vault-kpi-label"><span>Aktif Bulut Hedefleri</span></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px" id="vaultKpiDests">
+              <span class="badge">Yok</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--muted)">Yeni yayınlar bu hedeflere kopyalanır</div>
+          </div>
+        </div>
+
+        <!-- Live Active Transfer & Queue -->
+        <div class="vault-panel" id="vaultTransferPanel">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <strong style="font-size:14.5px">Canlı Aktarım &amp; Yedekleme Kuyruğu</strong>
+            <span class="mono" style="font-size:12px;color:var(--muted)" id="vaultQueueSummary">Beklemede</span>
+          </div>
+          <div id="vaultActiveCard" style="font-size:13px;color:var(--muted)">Şu anda aktif bir yedekleme aktarımı yok.</div>
+          <div id="vaultQueueList" style="display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+
+        <!-- 3 Destination Config Cards (Admin Only) -->
+        <div id="vaultAdminConfigWrap">
+        <div class="vault-dest-grid">
+          <!-- Telegram -->
+          <div class="vault-dest-card">
+            <div class="vault-dest-head">
+              <div>
+                <strong style="font-size:15px">Telegram Özel Kanal</strong>
+                <div style="font-size:11.5px;color:var(--muted)">Sınırsız Ücretsiz Bulut · 2 GB veya Oto-Bölme</div>
+              </div>
+              <label class="switch-label">
+                <input type="checkbox" id="tgEnabled">
+                Aktif
+              </label>
+            </div>
+
+            <div class="vault-field">
+              <label>Bot Token (@BotFather)</label>
+              <input type="password" id="tgBotToken" class="vault-input mono" placeholder="123456:ABC-DEF...">
+            </div>
+
+            <div class="vault-field">
+              <label>Kanal / Grup / Kişisel Chat ID (veya t.me linki)</label>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <input type="text" id="tgChatId" class="vault-input mono" style="flex:1;min-width:160px" placeholder="-100..., ID veya boş bırakıp Otomatik Bul">
+                <button type="button" class="btn btn-sm" id="btnDetectTgChat" onclick="detectTelegramChats(this)">Chat ID Otomatik Bul</button>
+              </div>
+              <div id="tgDetectedChats" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+            </div>
+
+            <div class="vault-field-row">
+              <div class="vault-field">
+                <label>API ID (Opsiyonel · 2 GB için)</label>
+                <input type="text" id="tgApiId" class="vault-input mono" placeholder="my.telegram.org">
+              </div>
+              <div class="vault-field">
+                <label>API Hash (Opsiyonel)</label>
+                <input type="password" id="tgApiHash" class="vault-input mono" placeholder="32 hane">
+              </div>
+            </div>
+
+            <label class="switch-label" style="font-size:12px">
+              <input type="checkbox" id="tgNotify" checked>
+              Yayıncı canlı açtığında Telegram bildirimi gönder
+            </label>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-sm" id="btnTestTg" onclick="testDestination('telegram', this)">Test Et</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveDestinationConfig('telegram')">Kaydet</button>
+            </div>
+
+            <details class="vault-guide">
+              <summary>3 Adımda Telegram Kurulumu</summary>
+              1) Telegram'da <b>@BotFather</b> ile bot açıp token alın.<br>
+              2) Özel bir kanal açıp botu <b>Yönetici (Admin)</b> ekleyin.<br>
+              3) Kanaldan bir mesajı @userinfobot'a iletip <code>-100...</code> ID'yi yazın. <b>API ID/Hash</b> eklerseniz 2 GB tek parça, eklemezseniz 47 MB kayıpsız otomatik böler.
+            </details>
+          </div>
+
+          <!-- Google Drive -->
+          <div class="vault-dest-card">
+            <div class="vault-dest-head">
+              <div>
+                <strong style="font-size:15px">Google Drive (15 GB Ücretsiz)</strong>
+                <div style="font-size:11.5px;color:var(--muted)">v3 Resumable 8 MB Parçalı Yükleme · Sınırsız Boyut</div>
+              </div>
+              <label class="switch-label">
+                <input type="checkbox" id="gdEnabled">
+                Aktif
+              </label>
+            </div>
+
+            <div class="vault-field">
+              <label>Google Cloud OAuth Client ID</label>
+              <input type="text" id="gdClientId" class="vault-input mono" placeholder="...apps.googleusercontent.com">
+            </div>
+
+            <div class="vault-field">
+              <label>OAuth Client Secret</label>
+              <input type="password" id="gdClientSecret" class="vault-input mono" placeholder="GOCSPX-...">
+            </div>
+
+            <div class="vault-field-row">
+              <div class="vault-field">
+                <label>Hedef Klasör ID (Opsiyonel)</label>
+                <input type="text" id="gdFolderId" class="vault-input mono" placeholder="Boş = Ana Dizin">
+              </div>
+              <div class="vault-field">
+                <label>Refresh Token (OAuth sonrası oto)</label>
+                <input type="password" id="gdRefreshToken" class="vault-input mono" placeholder="1//0g...">
+              </div>
+            </div>
+
+            <div class="vault-field">
+              <label>Redirect URI (<a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" style="color:var(--accent-text)">Google Cloud Console</a>'a ekleyin)</label>
+              <div style="display:flex;gap:8px;align-items:center">
+                <input type="text" id="gdRedirectUri" class="vault-input mono" style="flex:1" readonly onclick="this.select()">
+                <button type="button" class="btn btn-sm" onclick="copyGdRedirectUri()">Kopyala</button>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-emerald btn-sm" id="btnGdOAuth" onclick="connectGoogleDriveOAuth()">1-Tıkla Google'a Bağlan</button>
+              <button type="button" class="btn btn-sm" id="btnTestGd" onclick="testDestination('gdrive', this)">Test Et</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveDestinationConfig('gdrive')">Kaydet</button>
+            </div>
+
+            <details class="vault-guide">
+              <summary>Hata 400 (redirect_uri_mismatch) Çözümü / Kod ile Bağlan</summary>
+              1) Yukarıdaki <b>Redirect URI</b> adresini kopyalayın.<br>
+              2) <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" style="color:var(--accent-text)">Google Cloud Console → Credentials</a> → OAuth Client'a girip <b>Authorized redirect URIs</b> listesine ekleyin ve <b>Save</b>'e basın.<br>
+              3) Hâlâ sorun olursa yönlendirme URL'sini veya <code>code=...</code> değerini aşağıya yapıştırıp onaylayın:
+              <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+                <input type="text" id="gdManualCodeInput" class="vault-input mono" style="flex:1;min-width:160px" placeholder="Google yönlendirme URL'sini veya code=... yapıştırın">
+                <button type="button" class="btn btn-emerald-soft btn-xs" onclick="exchangeManualGdCode(this)">Kodu Onayla &amp; Bağlan</button>
+              </div>
+            </details>
+          </div>
+
+          <!-- S3 / Cloudflare R2 / Backblaze B2 -->
+          <div class="vault-dest-card">
+            <div class="vault-dest-head">
+              <div>
+                <strong style="font-size:15px">Cloudflare R2 / S3 / B2</strong>
+                <div style="font-size:11.5px;color:var(--muted)">10 GB Ücretsiz R2 (Çıkış Trafiği Ücretsiz)</div>
+              </div>
+              <label class="switch-label">
+                <input type="checkbox" id="s3Enabled">
+                Aktif
+              </label>
+            </div>
+
+            <div class="vault-field">
+              <label>S3 Endpoint URL</label>
+              <input type="text" id="s3Endpoint" class="vault-input mono" placeholder="https://&lt;account&gt;.r2.cloudflarestorage.com">
+            </div>
+
+            <div class="vault-field-row">
+              <div class="vault-field">
+                <label>Bucket Adı</label>
+                <input type="text" id="s3Bucket" class="vault-input mono" placeholder="sestompe-archive">
+              </div>
+              <div class="vault-field">
+                <label>Region</label>
+                <input type="text" id="s3Region" class="vault-input mono" placeholder="auto">
+              </div>
+            </div>
+
+            <div class="vault-field-row">
+              <div class="vault-field">
+                <label>Access Key ID</label>
+                <input type="text" id="s3AccessKey" class="vault-input mono" placeholder="Access Key">
+              </div>
+              <div class="vault-field">
+                <label>Secret Access Key</label>
+                <input type="password" id="s3SecretKey" class="vault-input mono" placeholder="Secret Key">
+              </div>
+            </div>
+
+            <div class="vault-field">
+              <label>Public URL (Opsiyonel · Direkt izleme linki için)</label>
+              <input type="text" id="s3PublicUrl" class="vault-input mono" placeholder="https://pub-xxx.r2.dev">
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-sm" id="btnTestS3" onclick="testDestination('s3', this)">Test Et</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveDestinationConfig('s3')">Kaydet</button>
+            </div>
+          </div>
+        </div>
+        </div>
+
+        <!-- Archived Ledger Table -->
+        <div class="vault-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <strong style="font-size:14.5px">Kalıcı Yedeklenen Videolar Geçmişi</strong>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-xs" id="btnVaultCleanupErrors" onclick="cleanupVaultErrors()">Hatalı Satırları Temizle</button>
+              <input type="text" id="vaultLedgerFilter" class="vault-input" style="max-width:260px" placeholder="Yayıncı veya ID filtrele..." oninput="renderVaultLedger()">
+            </div>
+          </div>
+          <div class="vault-table-wrap">
+            <table class="vault-table">
+              <thead>
+                <tr>
+                  <th>Yayıncı</th>
+                  <th>Tarih</th>
+                  <th>Süre / Boyut</th>
+                  <th>Bulut Kopyaları</th>
+                  <th>İşlem</th>
+                </tr>
+              </thead>
+              <tbody id="vaultLedgerBody">
+                <tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Henüz yedeklenmiş video yok.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Worker Console Logs -->
+        <div class="vault-panel">
+          <strong style="font-size:13.5px">Oto-Yedek Sistem Günlüğü</strong>
+          <div class="vault-logs" id="vaultLogs">Kayıt bekleniyor...</div>
+        </div>
+      </section>
+
+      <!-- VIP Membership Plans, Telegram Contact & In-Site Support Messaging -->
+      <section class="pricing-workspace" id="pricingView" style="display:none">
+        <div class="pricing-hero-head">
+          <h2>Üyelik Paketleri &amp; Destek</h2>
+          <p>Kesintisiz yayın izleme, HD arşiv indirme, yapay zeka sahne arama ve 7/24 kişiye özel oto-kayıt için paket seçin veya <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="contact-link">@esrabgaaa</a> üzerinden ulaşın.</p>
+        </div>
+
+        <div class="pricing-status-card" id="pricingStatusCard">
+          <div>
+            <div style="font-size:17px;font-weight:800" id="pricingStatusTitle">Üyelik Durumu Yükleniyor...</div>
+            <div style="font-size:13px;color:var(--muted);margin-top:4px" id="pricingStatusDesc">Paket ve iletişim bilgileri hazırlanıyor.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Telegram: @esrabgaaa</a>
+            <button type="button" class="btn btn-sm" onclick="copyContactHandle()">Kullanıcı Adını Kopyala</button>
+          </div>
+        </div>
+
+        <div class="pricing-grid" id="pricingGrid"></div>
+
+        <div class="support-panel">
+          <div class="support-header-row">
+            <div>
+              <strong style="font-size:15px">Site İçi Üyelik Talebi &amp; Yönetici Mesajları</strong>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px">Ödeme dekontu, paket talebi veya sorularınızı doğrudan buradan yazabilir ya da <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="contact-link">@esrabgaaa</a> Telegram hesabına ulaşabilirsiniz.</div>
+            </div>
+            <div class="support-contact-pills">
+              <span class="badge badge-emerald">7/24 Kişiye Özel Sistem</span>
+              <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="btn btn-xs btn-telegram">@esrabgaaa</a>
+            </div>
+          </div>
+
+          <div class="support-messages-list" id="supportMessagesList">
+            <div style="font-size:12.5px;color:var(--muted);text-align:center;padding:18px">Henüz mesaj yok. Aşağıdan paket seçip yöneticiye yazabilirsiniz.</div>
+          </div>
+
+          <div class="support-compose-row">
+            <select id="supportPlanSel" aria-label="Paket Seçimi">
+              <option value="">Genel Soru / Destek</option>
+              <option value="1d">1 Günlük Geçiş — 200 TL</option>
+              <option value="1m">1 Aylık Üyelik — 700 TL</option>
+              <option value="3m">3 Aylık VIP — 900 TL</option>
+              <option value="1y">1 Yıllık Pro — 2.000 TL</option>
+            </select>
+            <input type="text" id="supportMsgInput" maxlength="1000" placeholder="Seçtiğiniz paketi veya mesajınızı yazın..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendSupportMessage();}">
+            <button type="button" class="btn btn-primary" id="btnSendSupportMsg" onclick="sendSupportMessage()">Gönder</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Mobile Fixed Bottom Navigation Bar -->
+<nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Alt Menü">
+  <button type="button" class="mob-nav-btn active" id="mNavHome" onclick="switchNav('home')">
+    <svg class="icon" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>Ana Sayfa</span>
+  </button>
+  <button type="button" class="mob-nav-btn" id="mNavExplore" onclick="switchNav('explore')">
+    <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+    <span>Keşfet</span>
+  </button>
+  <button type="button" class="mob-nav-btn" id="mNavLive" onclick="switchNav('live')">
+    <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg>
+    <span>Canlı</span>
+  </button>
+  <button type="button" class="mob-nav-btn" id="mNavMoments" onclick="switchNav('moments')">
+    <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
+    <span>Anlar</span>
+  </button>
+  <button type="button" class="mob-nav-btn" id="mNavPricing" onclick="switchNav('pricing')">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+    <span>Üyelik</span>
+    <span class="mob-nav-dot" id="mNavUnreadDot" style="display:none">0</span>
+  </button>
+</nav>
+
+<!-- Studio Cinema Modal -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+        <span class="badge plat-tiktok" id="modalPlatform">TIKTOK</span>
+        <strong id="modalTitle" onclick="openModalCreatorProfile()" title="Yayıncı profilini aç" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer"></strong>
+        <span id="modalDate" class="mono" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <select id="selSpeed" class="select-ctrl" style="padding:5px 8px;font-size:12px" onchange="setPlaybackSpeed(this.value)">
+          <option value="1">1.0x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+        <button type="button" class="btn btn-sm" onclick="togglePiP()" title="Resim İçinde Resim">PiP</button>
+        <button type="button" class="btn btn-sm" onclick="stepModal(-1)">Önceki</button>
+        <button type="button" class="btn btn-sm" onclick="stepModal(1)">Sonraki</button>
+        <button type="button" class="btn btn-sm" onclick="closeModal()">Kapat</button>
+      </div>
+    </div>
+
+    <div class="modal-content">
+      <div class="player-stage">
+        <video id="modalVideo" controls playsinline autoplay></video>
+        <button type="button" class="player-unmute-pill" id="btnModalUnmute" onclick="unmuteModalVideo()">🔇 Sesi Aç</button>
+        <span class="preview-countdown-pill" id="modalPreviewCountdown" style="display:none"></span>
+        <div class="preview-end-overlay" id="modalPreviewOverlay" style="display:none"></div>
+        <div class="live-wait-overlay" id="modalLiveWait" style="display:none"></div>
+        <div class="player-footer-bar">
+          <span id="modalStreamInfo">Hazırlanıyor...</span>
+          <div class="seg-group">
+            <button type="button" class="seg-btn active" id="btnModeHls" onclick="switchModalEngine('hls')">Birleşik HLS</button>
+            <button type="button" class="seg-btn" id="btnModeMp4" onclick="switchModalEngine('mp4')">Direkt MP4</button>
+            <button type="button" class="seg-btn" id="btnModeTranscode" onclick="switchModalEngine('transcode')">FFmpeg H.264</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="modal-side">
+        <div>
+          <div class="side-section-title">Tam Yayın İndirme</div>
+          <a id="modalFullDownloadBtn" href="#" class="btn btn-emerald" style="width:100%;padding:10px 14px">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Tüm Videoyu İndir (MP4)
+          </a>
+        </div>
+
+        <div id="modalVaultSection"></div>
+
+        <div>
+          <div class="side-section-title">Bölümler &amp; Yayın Modu</div>
+          <div id="modalPartsList"></div>
+        </div>
+
+        <div>
+          <div class="side-section-title">Yayın Meta Verileri</div>
+          <div class="meta-table" id="modalMetaInfo"></div>
+        </div>
+
+        <div>
+          <div class="side-section-title">Kısayollar</div>
+          <div class="kbd-bar">
+            <span><span class="kbd">←</span>/<span class="kbd">→</span> ±10sn</span>
+            <span><span class="kbd">N</span>/<span class="kbd">P</span> Geçiş</span>
+            <span><span class="kbd">F</span> Tam Ekran</span>
+            <span><span class="kbd">ESC</span> Kapat</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- VIP Membership Paywall Modal -->
+<div class="vip-modal-backdrop" id="vipModalBackdrop" onclick="if(event.target===this) closeVipModal()">
+  <div class="vip-modal" role="dialog" aria-modal="true" aria-labelledby="vipModalTitle">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+      <div>
+        <span class="badge badge-amber-soft" style="margin-bottom:6px">ÜYELİK GEREKLİ</span>
+        <h3 id="vipModalTitle" style="margin:0;font-size:18px;font-weight:800">Aktif VIP Üyelik Gerekir</h3>
+      </div>
+      <button type="button" class="btn btn-icon-sm" onclick="closeVipModal()" aria-label="Kapat">✕</button>
+    </div>
+    <p id="vipModalDesc" style="margin:0;font-size:13.5px;color:var(--muted);line-height:1.5">
+      Şu an ön izleme modundasınız. Yayınları izlemek, an aramak ve kişiye özel 7/24 oto-kayıt başlatmak için aşağıdaki paketlerden birini satın alın veya yöneticiye yazın.
+    </p>
+    <div class="vip-mini-grid">
+      <div class="vip-mini-tier" onclick="selectPlanForMessage('1d')">
+        <div><strong>1 Günlük</strong><div style="font-size:11.5px;color:var(--muted)">24 Saat Tam Erişim</div></div>
+        <strong class="tier-price-amber">200 ₺</strong>
+      </div>
+      <div class="vip-mini-tier" onclick="selectPlanForMessage('1m')">
+        <div><strong>1 Aylık</strong><div style="font-size:11.5px;color:var(--muted)">30 Gün Tam Erişim</div></div>
+        <strong class="tier-price-amber">700 ₺</strong>
+      </div>
+      <div class="vip-mini-tier tier-featured" onclick="selectPlanForMessage('3m')">
+        <div><strong>3 Aylık VIP</strong><div class="tier-sub-amber">Popüler · 90 Gün</div></div>
+        <strong class="tier-price-amber">900 ₺</strong>
+      </div>
+      <div class="vip-mini-tier" onclick="selectPlanForMessage('1y')">
+        <div><strong>1 Yıllık Pro</strong><div class="tier-sub-emerald">En Avantajlı · 365 Gün</div></div>
+        <strong class="tier-price-emerald">2.000 ₺</strong>
+      </div>
+    </div>
+    <div class="vip-contact-bar">
+      <span style="font-size:12.5px">Telegram İletişim: <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="contact-link">@esrabgaaa</a></span>
+      <button type="button" class="btn btn-xs" onclick="copyContactHandle()">Kopyala</button>
+    </div>
+    <div class="vip-modal-actions">
+      <button type="button" class="btn btn-emerald-soft" onclick="closeVipModal(); switchNav('explore');">Keşfet'te 6 Ücretsiz 30sn Dene</button>
+      <button type="button" class="btn btn-primary" style="flex:1" onclick="closeVipModal(); switchNav('pricing');">Paketleri Gör &amp; Siteden Yaz</button>
+      <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="btn btn-telegram">Telegram @esrabgaaa</a>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js?v={{ v }}"></script>
+</body>
+</html>

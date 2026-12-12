@@ -1,0 +1,23 @@
+name: 7/24 Keep-Alive Ping
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping sestompe /health endpoint
+        env:
+          SESTOMPE_URL: ${{ secrets.SESTOMPE_URL || vars.SESTOMPE_URL }}
+        run: |
+          if [ -z "$SESTOMPE_URL" ]; then
+            echo "SESTOMPE_URL tanimli degil."
+            exit 0
+          fi
+          TARGET="${SESTOMPE_URL%/}/health"
+          echo "Pinging $TARGET ..."
+          curl -fsS --max-time 35 --retry 2 "$TARGET"
+          echo ""

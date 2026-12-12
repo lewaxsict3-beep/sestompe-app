@@ -1,0 +1,6 @@
+{
+  "auto_record_enabled": true,
+  "scan_interval_sec": 15,
+  "delete_local_after_vault": false,
+  "max_concurrent": 0
+}

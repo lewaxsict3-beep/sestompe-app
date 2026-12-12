@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: sestompe
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: SESTOMPE_DATA_DIR
+        value: /data
+      - key: SESTOMPE_LIVE_DIR
+        value: /tmp/sestompe_live
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: DIRECT_MAX_CONCURRENT
+        value: "3"
+      - key: DIRECT_DELETE_AFTER_VAULT
+        value: "1"
+      - key: SESTOMPE_SECRET
+        generateValue: true

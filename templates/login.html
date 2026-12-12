@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>sestompe — Giriş &amp; Üyelik</title>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('sestompe_theme');
+    var theme = (saved === 'light' || saved === 'dark' || saved === 'sand')
+      ? saved
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css?v={{ v }}">
+<style>
+  body {
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 20px;
+  }
+  .auth-card {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: 22px;
+    padding: 28px;
+    box-shadow: var(--shadow-modal);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    animation: modalSpring 0.24s ease-out both;
+  }
+  .auth-card-head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--text);
+  }
+  .auth-card-head p {
+    margin: 5px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin: 18px 0 16px;
+    background: var(--bg-elev);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .auth-tab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 10px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+  }
+  .auth-tab.active {
+    background: var(--bg-card);
+    color: var(--text);
+    box-shadow: var(--shadow-card);
+  }
+  .auth-field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .auth-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 12px;
+  }
+  .auth-field-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-soft);
+  }
+  .auth-field-hint {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .auth-field-hint.ok { color: var(--emerald-text); }
+  .input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .input-ico {
+    position: absolute;
+    left: 12px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .auth-input {
+    width: 100%;
+    background: var(--bg-elev);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    padding: 11px 13px 11px 38px;
+    border-radius: 11px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+  }
+  .auth-input.has-eye { padding-right: 42px; }
+  .auth-input.no-ico { padding-left: 13px; }
+  .auth-input:focus {
+    border-color: var(--accent);
+    background: var(--bg-surface);
+  }
+  .pw-toggle-btn {
+    position: absolute;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .pw-toggle-btn:hover { background: var(--bg-hover); color: var(--text); }
+  .auth-msg {
+    display: none;
+    padding: 10px 13px;
+    border-radius: 11px;
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-bottom: 14px;
+    line-height: 1.45;
+  }
+  .auth-msg.err {
+    display: block;
+    background: var(--crimson-bg);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: var(--crimson-text);
+  }
+  .auth-msg.ok {
+    display: block;
+    background: var(--emerald-bg);
+    border: 1px solid var(--emerald-border);
+    color: var(--emerald-text);
+  }
+  .auth-submit-btn {
+    width: 100%;
+    padding: 12px 16px;
+    margin-top: 4px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .auth-plans-strip {
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    line-height: 1.5;
+    box-shadow: var(--shadow-card);
+  }
+  .auth-price-pills {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 10px 0 12px;
+  }
+  .auth-price-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border-radius: 11px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .auth-price-pill.is-featured {
+    border-color: var(--amber-border);
+  }
+  .auth-price-pill strong {
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+  .auth-price-pill.is-featured strong { color: var(--amber-text); }
+  .auth-card-foot {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  @media (max-width: 560px) {
+    body { padding: 14px 10px; }
+    .auth-card { padding: 20px 16px; border-radius: 18px; }
+    .auth-field-row, .auth-price-pills { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-1"></div>
+    <div class="ambient-orb ambient-orb-2"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <div class="auth-page">
+    <!-- Top Architectural Strip -->
+    <div class="auth-topbar">
+      <div class="brand" style="cursor:default">
+        <div class="brand-mark">
+          <svg class="icon" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+        </div>
+        <span class="brand-name">sestompe</span>
+        <span class="brand-tag">7/24</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div class="theme-switcher" id="btnLoginThemeToggle" role="group" aria-label="Tema Seçimi">
+          <button type="button" class="theme-dot-btn active" data-theme-choice="dark" onclick="applyLoginTheme('dark')" title="Koyu Siyah Tema" aria-pressed="true">
+            <span class="theme-swatch sw-dark"></span>
+            <span class="theme-dot-lbl">Siyah</span>
+          </button>
+          <button type="button" class="theme-dot-btn" data-theme-choice="light" onclick="applyLoginTheme('light')" title="Modern Beyaz Tema" aria-pressed="false">
+            <span class="theme-swatch sw-light"></span>
+            <span class="theme-dot-lbl">Beyaz</span>
+          </button>
+          <button type="button" class="theme-dot-btn" data-theme-choice="sand" onclick="applyLoginTheme('sand')" title="Ten Rengi Tema" aria-pressed="false">
+            <span class="theme-swatch sw-sand"></span>
+            <span class="theme-dot-lbl">Ten</span>
+          </button>
+        </div>
+        <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="btn btn-sm btn-telegram">@esrabgaaa</a>
+      </div>
+    </div>
+
+    <div class="auth-shell">
+      <!-- Left Editorial Showcase -->
+      <section class="auth-showcase">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div>
+            <span class="badge badge-free-preview">KEŞFET 6×30SN ÜCRETSİZ ÖN İZLEME</span>
+          </div>
+
+          <h1 class="auth-headline">
+            Canlı Yayınları <span class="auth-headline-grad">Anında İzle</span>,<br>
+            7/24 Bulutta Sakla.
+          </h1>
+
+          <p class="auth-lead">
+            Ücretsiz hesap açıp Keşfet bölümündeki ilk 6 arşivin 30 saniyelik ön gösterimini anında izleyin. Tam arşiv, yapay zeka sahne arama ve kişiye özel oto-kayıt için VIP paket seçin.
+          </p>
+        </div>
+
+        <div class="auth-feature-grid">
+          <div class="auth-feature-pill">
+            <div class="auth-feature-ico">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+            </div>
+            <div class="auth-feature-text">
+              <strong>6 Video × 30sn Ön İzleme</strong>
+              <span>Üye olmadan Keşfet'te hızlı MP4 örnekleri</span>
+            </div>
+          </div>
+
+          <div class="auth-feature-pill">
+            <div class="auth-feature-ico">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            </div>
+            <div class="auth-feature-text">
+              <strong>7/24 Sunucu Oto-Kayıt</strong>
+              <span>PC kapalıyken bile yayın açıldığı an kayıt</span>
+            </div>
+          </div>
+
+          <div class="auth-feature-pill">
+            <div class="auth-feature-ico">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div class="auth-feature-text">
+              <strong>Telegram · Drive · S3</strong>
+              <span>Yalnızca sizin seçtiğiniz özel bulut yedeği</span>
+            </div>
+          </div>
+
+          <div class="auth-feature-pill">
+            <div class="auth-feature-ico">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </div>
+            <div class="auth-feature-text">
+              <strong>Anlar &amp; Sahne Arama</strong>
+              <span>Görsel ve konuşma analiziyle saniyeye atlayın</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-plans-strip">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <strong style="font-size:13.5px;color:var(--text)">VIP Üyelik Paketleri</strong>
+            <span style="font-size:11.5px;color:var(--muted)">Keşfet'te 6 videonun ilk 30 sn ön izlemesi ücretsiz</span>
+          </div>
+          <div class="auth-price-pills">
+            <div class="auth-price-pill"><span>1 Günlük Geçiş</span><strong>200 ₺</strong></div>
+            <div class="auth-price-pill"><span>1 Aylık Üyelik</span><strong>700 ₺</strong></div>
+            <div class="auth-price-pill is-featured"><span>3 Aylık VIP</span><strong>900 ₺</strong></div>
+            <div class="auth-price-pill"><span>1 Yıllık Pro</span><strong>2.000 ₺</strong></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px">
+            <span>İletişim: <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="contact-link">@esrabgaaa</a></span>
+            <span>Kişiye özel gizli oto-kayıt</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Pro Auth Card -->
+      <div class="auth-card">
+        <div>
+          <div class="auth-card-head">
+            <h2 id="authCardHeading">Hoş Geldiniz</h2>
+            <p id="authCardSub">Hesabınıza giriş yapın veya ücretsiz üyelik oluşturun.</p>
+          </div>
+
+          <div class="auth-tabs">
+            <button type="button" class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Giriş Yap</button>
+            <button type="button" class="auth-tab" id="tabRegister" onclick="switchAuthTab('register')">Üyelik Oluştur</button>
+          </div>
+
+          <div id="authBanner" class="auth-msg {% if error %}err{% elif info %}ok{% endif %}">{{ error or info or '' }}</div>
+
+          <!-- Login Form -->
+          <form id="formLogin" method="POST" action="/login">
+            <input type="hidden" name="next" value="{{ next_url or '/' }}">
+            <div class="auth-field">
+              <div class="auth-field-label">
+                <label for="loginUsername">Kullanıcı Adı</label>
+              </div>
+              <div class="input-wrap">
+                <svg class="icon icon-sm input-ico" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <input id="loginUsername" name="username" class="auth-input" placeholder="Kullanıcı adınız..." autocomplete="username" autofocus required>
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <div class="auth-field-label">
+                <label for="loginPassword">Şifre</label>
+              </div>
+              <div class="input-wrap">
+                <svg class="icon icon-sm input-ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <input id="loginPassword" name="password" type="password" class="auth-input has-eye" placeholder="••••••••" autocomplete="current-password" required>
+                <button type="button" class="pw-toggle-btn" onclick="togglePwField('loginPassword')" title="Şifreyi Göster / Gizle" aria-label="Şifreyi Göster / Gizle">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary auth-submit-btn">Giriş Yap</button>
+          </form>
+
+          <!-- Instant Open Registration Form -->
+          <form id="formRegister" style="display:none" onsubmit="submitRegisterRequest(event)">
+            <div class="auth-field-row">
+              <div class="auth-field">
+                <div class="auth-field-label">
+                  <label for="regUsername">Kullanıcı Adı</label>
+                </div>
+                <div class="input-wrap">
+                  <svg class="icon icon-sm input-ico" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  <input id="regUsername" class="auth-input" placeholder="ör: ahmet_k" autocomplete="username" minlength="3" required>
+                </div>
+              </div>
+
+              <div class="auth-field">
+                <div class="auth-field-label">
+                  <label for="regDisplayName">Görünen İsim</label>
+                </div>
+                <input id="regDisplayName" class="auth-input no-ico" placeholder="Opsiyonel" autocomplete="off">
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <div class="auth-field-label">
+                <label for="regPassword">Şifre</label>
+                <span class="auth-field-hint" id="regPwCount">En az 4 karakter</span>
+              </div>
+              <div class="input-wrap">
+                <svg class="icon icon-sm input-ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <input id="regPassword" type="password" class="auth-input has-eye" placeholder="Şifrenizi belirleyin" autocomplete="new-password" minlength="4" oninput="syncPwHint(this.value)" required>
+                <button type="button" class="pw-toggle-btn" onclick="togglePwField('regPassword')" title="Şifreyi Göster / Gizle" aria-label="Şifreyi Göster / Gizle">
+                  <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="auth-field">
+              <div class="auth-field-label">
+                <label for="regNote">Üyelik Notu (Opsiyonel)</label>
+              </div>
+              <div class="input-wrap">
+                <svg class="icon icon-sm input-ico" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <input id="regNote" class="auth-input" placeholder="Telegram adınız veya paket notu...">
+              </div>
+            </div>
+
+            <button type="submit" id="btnRegSubmit" class="btn btn-primary auth-submit-btn">Hemen Hesap Oluştur</button>
+          </form>
+        </div>
+
+        <div class="auth-card-foot">
+          <span>Üyelik Destek: <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="contact-link">@esrabgaaa</a></span>
+          <a href="/admin" style="color:var(--accent-text);font-weight:700">Yönetim Paneli →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+function applyLoginTheme(t) {
+  const theme = ['dark', 'light', 'sand'].includes(t) ? t : 'dark';
+  document.documentElement.setAttribute('data-theme', theme);
+  try { localStorage.setItem('sestompe_theme', theme); } catch (e) {}
+  document.querySelectorAll('#btnLoginThemeToggle [data-theme-choice]').forEach(btn => {
+    const on = btn.dataset.themeChoice === theme;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function toggleLoginTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  const order = ['dark', 'light', 'sand'];
+  applyLoginTheme(order[(order.indexOf(cur) + 1) % order.length]);
+}
+
+applyLoginTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+
+function togglePwField(inputId) {
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function syncPwHint(val) {
+  const hint = document.getElementById('regPwCount');
+  if (!hint) return;
+  const n = (val || '').length;
+  if (n >= 4) {
+    hint.textContent = `${n} karakter · Hazır`;
+    hint.classList.add('ok');
+  } else {
+    hint.textContent = 'En az 4 karakter';
+    hint.classList.remove('ok');
+  }
+}
+
+function switchAuthTab(tab) {
+  const isReg = tab === 'register';
+  document.getElementById('tabLogin').classList.toggle('active', !isReg);
+  document.getElementById('tabRegister').classList.toggle('active', isReg);
+  document.getElementById('formLogin').style.display = isReg ? 'none' : 'block';
+  document.getElementById('formRegister').style.display = isReg ? 'block' : 'none';
+  const h = document.getElementById('authCardHeading');
+  const s = document.getElementById('authCardSub');
+  if (h) h.textContent = isReg ? 'Yeni Hesap Oluştur' : 'Hoş Geldiniz';
+  if (s) s.textContent = isReg ? 'Saniyeler içinde kayıt olup Keşfet 6×30sn ön izlemeyi açın.' : 'Hesabınıza giriş yapın veya ücretsiz üyelik oluşturun.';
+}
+
+function showAuthMsg(msg, isErr) {
+  const b = document.getElementById('authBanner');
+  b.textContent = msg || '';
+  b.className = 'auth-msg ' + (msg ? (isErr ? 'err' : 'ok') : '');
+}
+
+async function submitRegisterRequest(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnRegSubmit');
+  btn.disabled = true;
+  const orig = btn.textContent;
+  btn.textContent = 'Oluşturuluyor...';
+  showAuthMsg('', false);
+  try {
+    const r = await fetch('/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('regUsername').value.trim(),
+        displayName: document.getElementById('regDisplayName').value.trim(),
+        password: document.getElementById('regPassword').value,
+        note: document.getElementById('regNote').value.trim(),
+      }),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Hesap oluşturulamadı');
+    showAuthMsg(j.message || 'Hesabınız açıldı, yönlendiriliyorsunuz...', false);
+    window.location.href = j.redirect || '/';
+  } catch (err) {
+    showAuthMsg(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+}
+</script>
+</body>
+</html>
