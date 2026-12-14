@@ -68,6 +68,16 @@ def _collect_state_files(data_dir: str) -> dict[str, str]:
             except OSError:
                 pass
 
+    # Persist Telethon MTProto bot .session files so restarts never re-trigger FloodWait
+    try:
+        for fname in os.listdir(data_dir):
+            if fname.endswith(".session") and not fname.endswith(("-journal", ".tmp")):
+                full = os.path.join(data_dir, fname)
+                if os.path.isfile(full) and 0 < os.path.getsize(full) <= MAX_SYNC_FILE_BYTES:
+                    found[fname] = full
+    except OSError:
+        pass
+
     for sub in STATE_SUBDIRS:
         sub_dir = os.path.join(data_dir, sub)
         if not os.path.isdir(sub_dir):
