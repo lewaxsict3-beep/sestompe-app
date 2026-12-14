@@ -36,3 +36,21 @@ python app.py
 Arka plan kayıt işçilerini başlatmadan arayüzü incelemek için `SESTOMPE_NO_BG_WORKERS=1 flask --app app run` kullanılabilir. API çağrıları harici servislere erişebilir.
 
 Arayüzde Manrope (SIL OFL, `static/brand/OFL.txt`) ve Simple Icons platform simgeleri kullanılır. Kapak görseli yapay zekâyla oluşturulmuştur.
+
+## Sürekli çalışan Linux sunucusu
+
+Docker Compose kurulumu, sunucudaki Docker hizmeti açıldığında Sestompe ve Caddy'yi başlatır. Çöken konteynerler yeniden başlar. Sağlık kontrolü yanıt vermeyen bir süreci işaretler, tek başına yeniden başlatmaz. Kayıtlar ve üyeler `archive` adlı Docker biriminde saklanır. Makinenin silinmesine karşı ayrıca yedek alın.
+
+1. Çalışır durumda bir Linux sunucusu, Docker Engine, Docker Compose v2, Git ve OpenSSL gerekir. [Oracle Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) kullanılıyorsa ana bölgedeki ücretsiz kotayı, diskleri ve ağ ücretlerini kontrol edin. Boştaki makineler geri alınabilir.
+2. Kullandığınız DNS adını sunucunun genel IP adresine yönlendirin. 80 ve 443 TCP portlarının erişilebilir olması gerekir. Uygulamanın 7860 portunu dışarıya açmayın.
+3. Aşağıdaki örnekteki alan adını kendi DNS adınızla değiştirin.
+
+```sh
+git clone --branch deploy/free-vm https://github.com/lewaxsict3-beep/sestompe-app.git
+cd sestompe-app
+./deploy/start.sh arsiv.example.org
+```
+
+Caddy uygun bir DNS adı için HTTPS sertifikasını otomatik alır. Sunucu üzerinde oluşan `.env` dosyasında yönetici parolası ve oturum anahtarı bulunur. Bu dosyayı paylaşmayın. Uygulamanın durumunu `docker compose ps` ve `https://arsiv.example.org/health` ile kontrol edin. Güncellerken aynı dizinde `git pull --ff-only` ve `./deploy/start.sh` çalıştırın. Elle durdurulan bir servis yeniden başlatılana kadar kapalı kalır.
+
+**Render'dan geçiş** — Bu kurulum boş bir veri birimiyle başlar. Mevcut üyeler, kayıtlar ve ayarlar otomatik taşınmaz. Geçişte önce Render verilerini yedekleyin. İki kayıt motorunun aynı anda çalışmasını önlemek için ilk açılışta `SESTOMPE_NO_BG_WORKERS=1 ./deploy/start.sh arsiv.example.org` kullanın. Verileri güvenli şekilde geri yükleyip eski işçileri durdurduktan sonra `./deploy/start.sh` ile yeni işçileri etkinleştirin. Ana sayfa bağlantılarını ve izleme adresini yeni sunucuya yönlendirin.

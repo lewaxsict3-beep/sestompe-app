@@ -1,0 +1,61 @@
+name: sestompe
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 45s
+    environment:
+      SESTOMPE_SECRET: ${SESTOMPE_SECRET:?Set SESTOMPE_SECRET in .env}
+      SESTOMPE_ADMIN_PASS: ${SESTOMPE_ADMIN_PASS:?Set SESTOMPE_ADMIN_PASS in .env}
+      SESTOMPE_DATA_DIR: /data
+      SESTOMPE_LIVE_DIR: /data/recordings
+      DIRECT_MAX_DISK_MB: ${DIRECT_MAX_DISK_MB:-4096}
+      SESTOMPE_NO_BG_WORKERS: ${SESTOMPE_NO_BG_WORKERS:-0}
+      SESTOMPE_SECURE_COOKIES: "1"
+    volumes:
+      - archive:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import json, urllib.request;
+          result = json.load(urllib.request.urlopen('http://127.0.0.1:7860/health', timeout=5));
+          exit(0 if result.get('ok') and result.get('status') == 'alive' else 1)
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_HOST: ${SITE_HOST:?Set SITE_HOST to your DNS name}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  archive:
+  certificates:
+  caddy_config:

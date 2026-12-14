@@ -19,3 +19,9 @@ __pycache__/
 *.pyc
 .env
 *.log
+.env.*
+users.json
+user_messages.json
+user_data/
+thumbs/
+*.session*

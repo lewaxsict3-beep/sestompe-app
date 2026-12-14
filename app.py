@@ -92,7 +92,7 @@ app = Flask(
 )
 app.secret_key = os.environ.get("SESTOMPE_SECRET") or secrets.token_hex(32)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER"))
+app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER")) or os.environ.get("SESTOMPE_SECURE_COOKIES") == "1"
 app.permanent_session_lifetime = timedelta(days=30)
 ADMIN_PASSWORD = os.environ.get("SESTOMPE_ADMIN_PASS")
 USER_MANAGER = UserManager(DATA_DIR, ADMIN_PASSWORD)

@@ -21,3 +21,6 @@ __pycache__/
 *.pyc
 .env
 *.log
+
+/user_messages.json
+.env.*

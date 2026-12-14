@@ -1,0 +1,6 @@
+{$SITE_HOST} {
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy strict-origin-when-cross-origin
+	reverse_proxy app:7860
+}
