@@ -10,6 +10,7 @@ import base64
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -89,9 +90,11 @@ app = Flask(
     template_folder=os.path.join(BASE_DIR, "templates"),
     static_folder=os.path.join(BASE_DIR, "static"),
 )
-app.secret_key = os.environ.get("SESTOMPE_SECRET", "sestompe-secret-key-994821")
+app.secret_key = os.environ.get("SESTOMPE_SECRET") or secrets.token_hex(32)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER"))
 app.permanent_session_lifetime = timedelta(days=30)
-ADMIN_PASSWORD = os.environ.get("SESTOMPE_ADMIN_PASS", "sestompe123")
+ADMIN_PASSWORD = os.environ.get("SESTOMPE_ADMIN_PASS")
 USER_MANAGER = UserManager(DATA_DIR, ADMIN_PASSWORD)
 ASSET_VERSION = str(int(time.time()))
 APP_START_TS = time.time()
@@ -506,7 +509,8 @@ def _before_request_boot():
     path = request.path or "/"
     if path.startswith("/static/") or path == "/health":
         return
-    ensure_app_booted()
+    if path == "/" and not any(key in request.args for key in ("tab", "u")):
+        return
     if path in ("/login", "/register", "/logout", "/admin", "/admin/logout", "/api/plans", "/api/backup/gdrive/callback"):
         return
     user = get_current_user()
@@ -515,6 +519,8 @@ def _before_request_boot():
             return jsonify(ok=False, authRequired=True, error="Giriş gerekli"), 401
         next_target = request.full_path.rstrip("?") if request.query_string else path
         return redirect(url_for("login_page", next=next_target))
+    if os.environ.get("SESTOMPE_NO_BG_WORKERS") != "1":
+        ensure_app_booted()
 
 
 def refresh_my_action_ids(force=False):
@@ -2194,7 +2200,7 @@ def fetch_video_activities(doc_id):
 @app.route("/login", methods=["GET", "POST"])
 def login_page():
     next_url = (request.values.get("next") or "/").strip()
-    if not next_url.startswith("/") or next_url.startswith("//"):
+    if not next_url.startswith("/") or next_url.startswith("//") or "\\" in next_url or not next_url.isprintable():
         next_url = "/"
 
     if request.method == "GET":
@@ -3552,9 +3558,10 @@ def _other_active_owners_exist(rec_id, exclude_uid):
 
 @app.route("/health", methods=["GET"])
 def api_health():
+    if not is_admin_authenticated():
+        return jsonify(ok=True, status="alive"), 200, {"Cache-Control": "no-store"}
     st = BACKUP_MANAGER.get_status()
     dr = DIRECT_RECORDER.get_status()
-    authed = get_current_user() is not None
     try:
         data_free_mb = int(shutil.disk_usage(DATA_DIR).free / (1024 * 1024))
     except Exception:
@@ -3566,7 +3573,7 @@ def api_health():
         uptimeSec=int(time.time() - APP_START_TS),
         backupEnabled=st["config"]["enabled"],
         enabledDestinations=st["enabledDestinations"],
-        activeJob=st["activeJob"] if authed else None,
+        activeJob=st["activeJob"],
         queueSize=len(st["queue"]),
         ledgerCount=st["ledgerCount"],
         trackedCount=len(_load_tracked()),
@@ -4983,6 +4990,8 @@ def api_transcode():
 # ----------------------------------------------------------------------
 @app.route("/")
 def index():
+    if get_current_user() is None:
+        return render_template("welcome.html", plans=MEMBERSHIP_PLANS, contact=SUPPORT_TELEGRAM_URL, v=ASSET_VERSION)
     return render_template("index.html", v=ASSET_VERSION)
 
 
@@ -5043,6 +5052,7 @@ if __name__ == "__main__":
 
     port = int(os.environ.get("PORT", "5000"))
     host = os.environ.get("HOST", "0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
-    ensure_app_booted()
+    if os.environ.get("SESTOMPE_NO_BG_WORKERS") != "1":
+        ensure_app_booted()
     print(f"sestompe calisiyor: http://{host}:{port}", flush=True)
     app.run(host=host, port=port, debug=False, threaded=True, use_reloader=False)

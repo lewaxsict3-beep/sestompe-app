@@ -8,28 +8,31 @@ app_port: 7860
 pinned: false
 ---
 
-# sestompe — 7/24 Yayın Arşivi, Bulut Oto-Kayıt & Kalıcı Yedekleyici
+# sestompe
 
-## Bilgisayarımı (PC) Kullanır mı?
-- **Kendi bilgisayarınızda (`python app.py`) çalıştırırsanız:** Hafif web arayüzünü ve aktifken seçtiğiniz Telegram/Google Drive yedeklemelerini kendi PC'niz üzerinden yürütür. (Yayıncıyı **"Bulut Oto-Kayıt"** listesine aldığınızda yayın kaydı karşı sunucuda yapıldığı için diskinizde 0 MB yer kaplar.)
-- **Aşağıdaki ücretsiz bulut sunuculardan birine kurarsanız:** Bilgisayarınızı **%0 kullanır**. Bilgisayarınız günlerce kapalı kalsa bile site ve 7/24 oto-yedekleyici bulutta kesintisiz açık kalır.
+[Uygulamayı aç](https://sestompe-app.onrender.com) · [Servis durumu](https://sestompe-app.onrender.com/health)
 
----
+Ana sayfa ve paketler herkese açıktır. Üye girişi `/login`, kayıt `/login?mode=register`, yönetici girişi `/admin` adresindedir. Oturum açan kullanıcılar ana sayfada kendi stüdyosunu görür.
 
-## Ücretsiz 7/24 Kesintisiz Yayınlama (3 Seçenek)
+## Render
 
-### 1. Hugging Face Spaces (Ücretsiz 16 GB RAM · En Kolay)
-1. [huggingface.co/new-space](https://huggingface.co/new-space) üzerinden **Docker -> Blank** seçip yeni bir Space oluşturun (**Private** önerilir).
-2. Bu klasördeki tüm dosyaları Space deposuna yükleyin (`README.md` içindeki HF Spaces YAML ayarları hazırdır, `Dockerfile` non-root UID 1000 ile tam uyumludur).
-3. Space **Settings -> Variables & Secrets** kısmına isteğe bağlı olarak `SESTOMPE_ADMIN_PASS`, `TG_BOT_TOKEN`, `TG_CHAT_ID` vb. ekleyin (veya açılan siteden **Kalıcı Arşiv** sekmesinden girin).
-4. Space linkinizi (ör. `https://kullanici-sestompe.hf.space`) GitHub deponuzun **Settings -> Secrets and variables -> Actions** bölümüne `SESTOMPE_URL` adıyla ekleyin. Projeye ekli `.github/workflows/keepalive.yml` her 10 dakikada `/health` adresine istek atarak sunucuyu uyanık tutar.
+- GitHub deposundaki `render.yaml` yeni Blueprint kurulumlarında Docker, tek Gunicorn işçisi ve `/health` kontrolünü ayarlar. Mevcut servislerde **Settings** bölümünde dağıtım dalının `main`, otomatik dağıtımın açık ve sağlık yolunun `/health` olduğunu doğrulayın.
+- **Environment** bölümünde `SESTOMPE_SECRET` ve `SESTOMPE_ADMIN_PASS` için iki ayrı, güçlü ve gizli değer kullanın. Yeni Blueprint kurulumları bunları üretir. Eski ortak yönetici parolası kullanımdan kaldırıldı. Özel bir yönetici şifresi kayıtlı değilse erişim için `SESTOMPE_ADMIN_PASS` gerekir. Sabit oturum anahtarı olmayan kurulumlarda yeniden başlatma oturumları kapatır.
+- Ücretsiz servis boşta uyuyabilir ve yeniden dağıtımda yerel dosyalar silinebilir. Kullanıcılar ve yapılandırma için kalıcı disk veya `HF_TOKEN` ve `HF_STATE_REPO` ile **özel** bir Hugging Face veri kümesi kullanın. Bu eşitleme video dosyalarını kapsamaz. İzinli kayıtları ayrıca yedekleyin.
+- GitHub Actions sağlık kontrolü her 10 dakika için planlanır. GitHub işleri geciktirebilir veya atlayabilir. Bu izleme kesintisiz çalışmayı garanti etmez. Uykuya geçmeyen bir servis için Render'da sürekli açık bir instance gerekir.
 
-### 2. Oracle Cloud Always Free VPS (Ömür Boyu Uykusuz 7/24)
-Ücretsiz Ubuntu VM üzerinde uyuma süresi olmadan çalışır ve `/data` kalıcı diski korunur:
-```bash
-cp .env.example .env
-docker compose up -d --build
+## Yerel çalışma
+
+Python 3.11 ve FFmpeg gerekir. Kurulumdan önce veri ve erişim ayarlarını ortam değişkenleriyle verin. Parolaları depoya eklemeyin.
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
+python app.py
 ```
 
-### 3. Render (Tek Tıkla Docker)
-Projede hazır `render.yaml` bulunur. GitHub deponuzu Render'a bağlayın ve `.github/workflows/keepalive.yml` için `SESTOMPE_URL` sırrını tanımlayın.
+Arka plan kayıt işçilerini başlatmadan arayüzü incelemek için `SESTOMPE_NO_BG_WORKERS=1 flask --app app run` kullanılabilir. API çağrıları harici servislere erişebilir.
+
+Arayüzde Manrope (SIL OFL, `static/brand/OFL.txt`) ve Simple Icons platform simgeleri kullanılır. Kapak görseli yapay zekâyla oluşturulmuştur.

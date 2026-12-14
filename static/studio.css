@@ -1,0 +1,75 @@
+/* Shared studio and account styles. Keep the user's saved theme. */
+html[data-theme] {
+  --font-display: Manrope, sans-serif;
+  --font-ui: Manrope, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --primary: #7139e6;
+  --primary-hover: #612acf;
+  --primary-text: white;
+  --headline-accent: #7234c9;
+}
+html[data-theme="dark"] {
+  --bg: #09090e;
+  --bg-topbar: #0c0c12f7;
+  --bg-sidebar: #101017;
+  --bg-surface: #111118;
+  --bg-card: #15151e;
+  --bg-elev: #20202c;
+  --muted: #afafbf;
+  --accent: #ba96ff;
+  --accent-text: #d1baff;
+  --accent-soft: #a379ff1a;
+  --accent-border: #a379ff55;
+  --headline-accent: #c6a1ff;
+}
+.brand { text-decoration: none; gap: 7px }
+.brand-name { font-size: 1.4rem; letter-spacing: -.055em; font-weight: 800 }
+.ambient-canvas { background: radial-gradient(ellipse at 45% 0%, #8948ed0f, transparent 60%) }
+.ambient-canvas>* { display: none }
+.featured-stage { background: linear-gradient(105deg,var(--bg-card) 30%,#9655fc1f),var(--bg-card); border-color: var(--border) }
+.featured-stage:before { display: none }
+.featured-title { font-size: clamp(1.8rem,3.3vw,3.15rem); font-weight: 800; letter-spacing: -.055em }
+.featured-title-grad { display: block }
+.featured-sub { font-size: 1rem; max-width: 450px }
+.featured-eyebrow { color: var(--headline-accent); background: none; border: none; padding: 0; font: 800 .8rem var(--font-ui); letter-spacing: .1em }
+.featured-actions .btn { font-size: .94rem; min-height: 44px }
+.explore-cover { position: relative; background: #121217; padding: 0; border: none; border-radius: 16px; overflow: hidden; height: 100%; width: 100%; cursor: pointer }
+.explore-cover img { width: 100%; height: 100%; object-fit: cover; object-position: center 30% }
+.explore-cover span { position: absolute; bottom: 15px; left: 15px; color: white; background: #09090edb; padding: 10px 16px; font-weight: 700; border-radius: 10px }
+.login-page .auth-page { max-width: 1030px }
+.auth-picture {
+  display: flex; align-items: flex-end; padding: 40px; border-radius: 22px;
+  background: linear-gradient(transparent 45%,#09090ee8),url(brand/studio.webp) 61% 30% /cover;
+  font: 800 3.45rem/1.09 var(--font-display); letter-spacing: -.06em; color: white;
+}
+.auth-picture span { color: #cdabff }
+.login-page .auth-card { padding: 36px; justify-content: center; box-shadow: none; border-color: var(--border) }
+.auth-card .auth-card-head h2 { font-size: 1.75rem; letter-spacing: -.045em }
+.auth-card .auth-card-head p,.auth-card .auth-tab,.auth-card .auth-field-label,.auth-card .auth-card-foot { font-size: .875rem }
+.auth-card .auth-tabs { margin: 24px 0 }
+.auth-card .auth-input,.auth-card .auth-submit-btn { min-height: 48px; font-size: 1rem }
+.auth-card .auth-field { margin-bottom: 18px; min-width: 0 }
+.auth-card .auth-card-foot { margin-top: 26px }
+.auth-card a { text-decoration: none }
+@media (max-width: 1380px) {
+  .topnav-pill-dock .nav-count:not(.nav-unread-dot) { display: none !important }
+  .topbar .top-account-name { display: none }
+}
+@media (max-width: 1220px) {
+  .topnav-pill-dock .nav-item-left .icon { display: none }
+  .topbar .topnav-pill-dock .nav-item { padding: 8px }
+}
+@media (max-width:960px) {
+  .auth-picture { display: none }
+  .login-page .auth-page { max-width: 480px }
+}
+@media (max-width:560px) {
+  .login-page .auth-card { padding: 24px 18px }
+  .login-page .auth-topbar { padding-inline: 6px }
+  .brand-name { font-size: 1.2rem }
+  .brand img { width: 28px; height: 28px }
+  .featured-actions { gap: 6px }
+  .featured-actions .btn { padding: 8px 12px; font-size: .875rem }
+  .featured-actions .btn-icon { padding: 0 }
+  .featured-sub { font-size: .94rem }
+}

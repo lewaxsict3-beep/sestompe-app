@@ -992,16 +992,16 @@ function setMode(m) {
 
   const inp = document.getElementById('inpQuery');
   if (m === 'profile') {
-    inp.placeholder = 'Yayıncı kullanıcı adı veya profil linki yapıştır...';
+    inp.placeholder = 'Profil bağlantısı';
     if (!document.getElementById('selPlatform').value) {
       document.getElementById('selPlatform').value = 'tiktok';
     }
   } else if (m === 'live') {
-    inp.placeholder = 'Canlı yayınlarda yayıncı ara veya platform seç...';
+    inp.placeholder = 'Yayıncı ara';
   } else if (m === 'moments') {
-    inp.placeholder = 'Yayıncı ara (@kullanici), profil linki yapıştır veya sahne ara...';
+    inp.placeholder = 'Yayıncı veya sahne';
   } else {
-    inp.placeholder = 'Yayıncı (@kullanici) veya link...';
+    inp.placeholder = 'Yayıncı ara';
   }
 }
 
@@ -1377,34 +1377,10 @@ function renderHomeHeroSpotlight() {
 
   if (!picked.length) {
     deck.innerHTML = `
-      <div class="hero-deck-card slot-2" onclick="switchNav('moments')">
-        <div class="hero-deck-skel"></div>
-        <div class="hero-deck-scrim"></div>
-        <div class="hero-deck-meta">
-          <span class="hero-deck-user">Anlar (AI Sahne Arama)</span>
-          <span class="badge badge-mono">AI</span>
-        </div>
-      </div>
-      <div class="hero-deck-card slot-1" onclick="switchNav('live')">
-        <div class="hero-deck-skel"></div>
-        <div class="hero-deck-scrim"></div>
-        <div class="hero-deck-meta">
-          <span class="hero-deck-user">Canlı Yayınlar</span>
-          <span class="badge badge-live">CANLI</span>
-        </div>
-      </div>
-      <div class="hero-deck-card slot-0" onclick="switchNav('explore')">
-        <div class="hero-deck-skel"></div>
-        <div class="hero-deck-scrim"></div>
-        <div class="hero-deck-play">
-          <svg class="icon icon-lg" style="margin-left:2px" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-        </div>
-        <div class="hero-deck-meta">
-          <span class="hero-deck-user">Keşfet · 6×30sn Ücretsiz</span>
-          <span class="badge badge-emerald">ÜCRETSİZ</span>
-        </div>
-      </div>
-    `;
+      <button type="button" class="explore-cover" onclick="switchNav('explore')">
+        <img src="/static/brand/studio.webp" alt="">
+        <span>Keşfet’i aç</span>
+      </button>`;
     return;
   }
 
@@ -1561,6 +1537,7 @@ async function loadHomeFeed(forceFresh = false) {
     renderCardsInto(incoming, 0, 'grid');
     applyClientFilters();
   } catch (e) {
+    renderHomeHeroSpotlight();
     showError(e.message);
     state.hasMore = false;
   } finally {

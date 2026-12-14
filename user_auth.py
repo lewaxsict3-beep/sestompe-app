@@ -222,16 +222,18 @@ def _atomic_write_json(path, payload):
 class UserManager:
     """Manages open preview registration, VIP membership plans, private user workspaces & messages."""
 
-    def __init__(self, data_dir, admin_password="sestompe123"):
+    def __init__(self, data_dir, admin_password=None):
         self.data_dir = os.path.abspath(data_dir)
         os.makedirs(self.data_dir, exist_ok=True)
         self.users_file = os.path.join(self.data_dir, "users.json")
         self.messages_file = os.path.join(self.data_dir, "user_messages.json")
         self.user_data_dir = os.path.join(self.data_dir, "user_data")
         os.makedirs(self.user_data_dir, exist_ok=True)
-        self._admin_password = str(admin_password or "sestompe123")
+        self._admin_password = str(admin_password or "")
+        if self._admin_password == "sestompe123":  # Retired public default
+            self._admin_password = ""
         self._lock = threading.RLock()
-        self.ensure_default_admin(self._admin_password)
+        self.ensure_default_admin()
 
     def _load_users_raw(self):
         if not os.path.exists(self.users_file):
@@ -250,8 +252,7 @@ class UserManager:
     def _save_users_raw(self, users):
         _atomic_write_json(self.users_file, {"users": users})
 
-    def ensure_default_admin(self, admin_password):
-        pwd = str(admin_password or self._admin_password or "sestompe123")
+    def ensure_default_admin(self):
         with self._lock:
             users = self._load_users_raw()
             for u in users:
@@ -266,8 +267,10 @@ class UserManager:
                     if u.get("membershipPlan") != "unlimited":
                         u["membershipPlan"] = "unlimited"
                         changed = True
-                    if not u.get("passwordHash"):
-                        u["passwordHash"] = generate_password_hash(pwd)
+                    # Retire the old public password even on restored volumes.
+                    existing = u.get("passwordHash")
+                    if existing and check_password_hash(existing, "sestompe123"):
+                        u["passwordHash"] = ""
                         changed = True
                     if changed:
                         self._save_users_raw(users)
@@ -276,7 +279,7 @@ class UserManager:
                 "id": "admin",
                 "username": "admin",
                 "displayName": "Yönetici",
-                "passwordHash": generate_password_hash(pwd),
+                "passwordHash": "",  # This account uses SESTOMPE_ADMIN_PASS.
                 "role": "admin",
                 "status": "approved",
                 "membershipPlan": "unlimited",

@@ -19,3 +19,5 @@ services:
         value: "1"
       - key: SESTOMPE_SECRET
         generateValue: true
+      - key: SESTOMPE_ADMIN_PASS
+        generateValue: true

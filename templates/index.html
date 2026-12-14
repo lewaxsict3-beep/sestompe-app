@@ -10,20 +10,20 @@
     var saved = localStorage.getItem('sestompe_theme');
     var theme = (saved === 'light' || saved === 'dark' || saved === 'sand')
       ? saved
-      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      : 'dark';
     document.documentElement.setAttribute('data-theme', theme);
   } catch (e) {
     document.documentElement.setAttribute('data-theme', 'dark');
   }
 })();
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="/static/brand/mark.svg">
+<link rel="stylesheet" href="/static/brand/font.css">
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
 <link rel="stylesheet" href="/static/style.css?v={{ v }}">
+<link rel="stylesheet" href="/static/studio.css?v={{ v }}">
 </head>
-<body>
+<body class="index-page">
 
 <div class="ambient-canvas" aria-hidden="true">
   <div class="ambient-orb ambient-orb-1"></div>
@@ -42,7 +42,7 @@
       </div>
       <div>
         <div style="font-family:var(--font-display);font-size:15px;font-weight:700;letter-spacing:-0.02em;color:var(--text)">Hesap &amp; Stüdyo</div>
-        <div style="font-size:11px;color:var(--muted)">sestompe 7/24 bulut stüdyosu</div>
+        <div style="font-size:11px;color:var(--muted)">sestompe bulut stüdyosu</div>
       </div>
     </div>
     <button type="button" class="btn btn-ghost btn-icon-sm" onclick="toggleMobileSidebar(false)" aria-label="Menüyü Kapat">
@@ -142,14 +142,9 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="topbar-left">
-        <div class="brand" onclick="switchNav('home')">
-          <div class="brand-mark">
-            <svg class="icon" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
-          </div>
-          <span class="brand-name">sestompe</span>
-        </div>
+        <a class="brand" href="/"><img src="/static/brand/mark.svg" alt="" width="34" height="34">
+          <span class="brand-name">sestompe</span></a>
       </div>
-
       <!-- Centered Clean Navigation Bar -->
       <nav class="topnav-pill-dock" aria-label="Ana Menü">
         <button type="button" class="nav-item active" id="navHome" onclick="switchNav('home')">
@@ -232,7 +227,7 @@
             <option value="chzzk">CHZZK</option>
             <option value="younow">YouNow</option>
           </select>
-          <input id="inpQuery" class="search-input" placeholder="Yayıncı (@kullanici) veya link..." onkeydown="if(event.key==='Enter') triggerSearch()">
+          <input id="inpQuery" class="search-input" placeholder="Yayıncı veya bağlantı" aria-label="Yayıncı veya bağlantı ara" onkeydown="if(event.key==='Enter') triggerSearch()">
           <button type="button" class="btn btn-primary btn-icon-xs" onclick="triggerSearch()" title="Ara" aria-label="Ara">
             <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
@@ -290,7 +285,7 @@
         <div class="explore-preview-ribbon" id="explorePreviewRibbon" style="display:none">
           <div class="explore-preview-ribbon-copy">
             <span class="badge badge-free-preview">KEŞFET 6×30SN ÜCRETSİZ</span>
-            <span><strong>Keşfet İlk 6 Video Açık:</strong> Üye olmadan yalnızca bu 6 arşivin ilk 30 saniyesini ücretsiz izleyebilirsiniz.</span>
+            <span><strong>Keşfet İlk 6 Video Açık:</strong> Ücretsiz hesabınla bu videoların ilk 30 saniyesini izleyebilirsin.</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-primary btn-xs" onclick="switchNav('pricing')">Tümünü Aç (VIP)</button>
@@ -303,22 +298,22 @@
             <div class="featured-copy">
               <div class="featured-eyebrow">
                 <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
-                <span>SESTOMPE CANLI STÜDYO</span>
+                <span>YAYIN STÜDYOSU</span>
                 <span class="badge badge-live" id="homeLiveSummaryPill" style="display:none">0 CANLI</span>
               </div>
               <h1 class="featured-title">
-                Canlı yayınları kaçırma,
-                <span class="featured-title-grad">anında keşfet &amp; kaydet.</span>
+                Yayınları keşfet,
+                <span class="featured-title-grad">favorilerini arşivle.</span>
               </h1>
               <p class="featured-sub">
-                7/24 bulut oto-kayıt, saniye bazlı yapay zeka sahne arama ve Keşfet’te 6×30sn ücretsiz ön izleme.
+                Yayıncı adı veya profil bağlantısıyla ara. İlgini çeken bir sahneyi bulmak için Anlar’ı aç.
               </p>
               <div class="featured-actions">
                 <button type="button" class="btn btn-primary" onclick="switchNav('explore')">
                   <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
-                  Keşfet’te 6×30sn İzle
+                  Keşfet
                 </button>
-                <button type="button" class="btn" onclick="switchNav('live')">Canlı Yayınları Aç</button>
+                <button type="button" class="btn" onclick="switchNav('live')">Canlı yayınlar</button>
                 <button type="button" class="btn btn-icon" onclick="loadHomeFeed(true)" title="Akışı Yenile" aria-label="Akışı Yenile">
                   <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                 </button>
@@ -674,11 +669,11 @@
               <p>
                 İstediğiniz yayıncının adını veya profil linkini ekleyin. Yayın açıldığı anda videolar
                 <strong>bilgisayarınıza değil doğrudan bulut sunucuya</strong> kaydedilir — PC kapalıyken bile
-                7/24 kayıt devam eder. Limit dolduğunda sistem otomatik yeni ücretsiz hesaba geçer.
+                Sunucu çalıştığı sürece yayın durumu takip edilir.
               </p>
             </div>
             <span class="badge badge-emerald" style="padding:6px 12px;font-size:11.5px">
-              Uzak Sunucuda 7/24 Kayıt
+              Uzak Sunucuda Kayıt
             </span>
           </div>
 
@@ -723,7 +718,7 @@
         <div class="vault-panel">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
             <div>
-              <strong style="font-size:15px">Kesin Canlı Kayıt Motoru (7/24 FFmpeg Garantili Kayıt)</strong>
+              <strong style="font-size:15px">Canlı kayıt durumu</strong>
               <div style="font-size:12px;color:var(--muted)" id="directScanStatusTxt">Hazırlanıyor...</div>
               <div style="font-size:11.5px;color:var(--muted);margin-top:2px" id="directStoragePath">Kayıt konumu yükleniyor...</div>
             </div>
@@ -787,7 +782,7 @@
         <div class="vault-kpi-grid">
           <div class="vault-kpi-card">
             <div class="vault-kpi-label">
-              <span>7/24 Oto-Yedek Motoru</span>
+              <span>Oto-Yedek Motoru</span>
               <label class="switch-label">
                 <input type="checkbox" id="vaultEnabledChk" onchange="saveVaultEngineSettings()">
                 Aktif
@@ -1049,7 +1044,7 @@
       <section class="pricing-workspace" id="pricingView" style="display:none">
         <div class="pricing-hero-head">
           <h2>Üyelik Paketleri &amp; Destek</h2>
-          <p>Kesintisiz yayın izleme, HD arşiv indirme, yapay zeka sahne arama ve 7/24 kişiye özel oto-kayıt için paket seçin veya <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="contact-link">@esrabgaaa</a> üzerinden ulaşın.</p>
+          <p>Canlı yayın izleme, HD arşiv indirme, yapay zeka sahne arama ve kişiye özel oto-kayıt için paket seçin veya <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="contact-link">@esrabgaaa</a> üzerinden ulaşın.</p>
         </div>
 
         <div class="pricing-status-card" id="pricingStatusCard">
@@ -1072,7 +1067,7 @@
               <div style="font-size:12px;color:var(--muted);margin-top:2px">Ödeme dekontu, paket talebi veya sorularınızı doğrudan buradan yazabilir ya da <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="contact-link">@esrabgaaa</a> Telegram hesabına ulaşabilirsiniz.</div>
             </div>
             <div class="support-contact-pills">
-              <span class="badge badge-emerald">7/24 Kişiye Özel Sistem</span>
+              <span class="badge badge-emerald">Kişiye Özel Sistem</span>
               <a href="https://t.me/esrabgaaa" target="_blank" rel="noopener" class="btn btn-xs btn-telegram">@esrabgaaa</a>
             </div>
           </div>
@@ -1209,7 +1204,7 @@
       <button type="button" class="btn btn-icon-sm" onclick="closeVipModal()" aria-label="Kapat">✕</button>
     </div>
     <p id="vipModalDesc" style="margin:0;font-size:13.5px;color:var(--muted);line-height:1.5">
-      Şu an ön izleme modundasınız. Yayınları izlemek, an aramak ve kişiye özel 7/24 oto-kayıt başlatmak için aşağıdaki paketlerden birini satın alın veya yöneticiye yazın.
+      Şu an ön izleme modundasınız. Yayınları izlemek, an aramak ve kişiye özel oto-kayıt başlatmak için aşağıdaki paketlerden birini satın alın veya yöneticiye yazın.
     </p>
     <div class="vip-mini-grid">
       <div class="vip-mini-tier" onclick="selectPlanForMessage('1d')">

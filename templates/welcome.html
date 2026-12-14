@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090e">
+  <meta name="description" content="Sestompe ile canlı yayınları takip et, otomatik kaydet ve arşivinde aradığın ana dön. Keşfet’te altı yayını ücretsiz ön izle.">
+  <title>sestompe — Canlı yayın arşivi</title>
+  <link rel="icon" href="/static/brand/mark.svg">
+  <link rel="preload" href="/static/brand/manrope.woff2" as="font" crossorigin>
+  <link rel="stylesheet" href="/static/brand/font.css">
+  <link rel="stylesheet" href="/static/welcome.css?v={{ v }}">
+  <script defer src="/static/welcome.js?v={{ v }}"></script>
+</head>
+<body>
+{% macro logo() -%}
+  <a class="logo" href="#baslangic"><img src="/static/brand/mark.svg" width="36" height="36" alt="">sestompe</a>
+{%- endmacro %}
+{% set signup = '/login?mode=register' %}
+<header id="baslangic">
+  <div class="wrap bar">
+    {{ logo() }}
+    <nav id="links" aria-label="Ana menü">
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#paketler">Paketler</a>
+      <a href="#sss">Sık sorulanlar</a>
+    </nav>
+    <div class="account">
+      <a href="/login">Giriş yap</a>
+      <a class="button primary" href="{{ signup }}">Kayıt ol</a>
+      <button type="button" id="menu" aria-expanded="false" aria-controls="links" aria-label="Menü">
+        <svg viewBox="0 0 24 24"><path d="M3 7h18M3 17h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="hero">
+    <div class="photo" aria-hidden="true">
+      <img src="/static/brand/studio.webp" fetchpriority="high" alt="">
+    </div>
+    <div class="wrap stage">
+      <div class="intro">
+        <div class="tag">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/></svg>
+          Canlı yayın arşivi
+        </div>
+        <h1>Yayın biter.<br><span>Arşivin kalır.</span></h1>
+        <p>Sevdiğin yayıncıları takip et, yayınlarını otomatik kaydet ve kaçırdığın anları istediğin zaman izle.</p>
+        <div class="actions">
+          <a class="button primary" href="{{ signup }}">
+            <svg viewBox="0 0 24 24"><path d="M6 4.5Q6 3 7.5 4L20 11q1.5 1 0 2L7.5 20Q6 21 6 19.5Z" fill="currentColor"/></svg>
+            Ücretsiz başla
+          </a>
+          <a class="button" href="#ozellikler">Nasıl çalışır?</a>
+        </div>
+      </div>
+      <div class="wave" aria-hidden="true">
+        <svg id="spectrum" viewBox="0 0 800 96" preserveAspectRatio="none"></svg>
+        <div class="position"><span>01:24:36</span></div>
+      </div>
+    </div>
+  </section>
+  <div class="platforms">
+    <div class="wrap brands" aria-label="Desteklenen platformlar">
+      <span><img src="/static/brand/tiktok.svg" alt="">TikTok</span>
+      <span class="twitch"><img src="/static/brand/twitch.svg" alt="">twitch</span>
+      <span class="yt"><img src="/static/brand/youtube.svg" alt="">YouTube</span>
+      <span aria-label="Kick"><svg viewBox="0 0 89 24" fill="currentColor"><path d="M0 0h8v8h3V5h3V0h8v9h-3v3h-3v1h3v3h3v8h-8v-5h-3v-3H8v8H0ZM25 0h8v24h-8zM39 0h16v8H44v8h11v8H39v-3h-3V3h3ZM58 0h8v8h3V5h3V0h8v9h-3v3h-3v1h3v3h3v8h-8v-5h-3v-3h-3v8h-8Z"/></svg></span>
+      <button class="more" type="button" aria-haspopup="dialog" id="more">Tüm platformlar <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
+  </div>
+  <dialog aria-labelledby="platform-title">
+    <form method="dialog"><h2 id="platform-title">Platformlar</h2><button aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></form>
+    <p>Bu platformları Keşfet’te filtreleyebilirsin. Kayıt desteği platforma ve yayına göre değişir.</p>
+    <ul>{% for name in ['TikTok','Kick','Twitch','Bigo Live','YouTube','Tango','PandaLive','AfreecaTV','LiveMe','Mico','Mixch','TwitCast','JoiLive','17Live','Kwai','NimoTV','VK Live','CHZZK','YouNow'] %}<li>{{ name }}</li>{% endfor %}</ul>
+  </dialog>
+  <section id="ozellikler" class="wrap block">
+    <h2>Nasıl çalışır?</h2>
+    <div class="steps">
+      <article>
+        <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+        <h3>Yayıncını bul</h3>
+        <p>Keşfet’te kullanıcı adıyla ara veya profil bağlantısını yapıştır. Sık izlediklerini favorilerine ekle.</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-1-9.9A7 7 0 0 1 18.5 10a4 4 0 0 1-.5 8"/><circle cx="12" cy="16" r="3.5"/></svg>
+        <h3>Otomatik kaydı aç</h3>
+        <p>İzinli yayınları kayıt listene ekle. Sunucu yayını algıladığında bilgisayarın kapalı olsa da kayıt başlar.</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+        <h3>İstediğin ana dön</h3>
+        <p>Anlar’da bir sahne veya konuşma ara. Eşleşen bölümü aç, tekrar izle ya da klip olarak indir.</p>
+      </article>
+    </div>
+  </section>
+  <section id="paketler" class="wrap block">
+    <h2>Üyelik paketleri</h2>
+    <p>Ücretsiz hesapla Keşfet’te altı videonun ilk 30 saniyesini izle. Tam yayınlar, otomatik kayıt ve klip indirme tüm VIP paketlerine dahil.</p>
+    <div class="plans">
+      {% for plan in plans %}
+      <a href="/login?next=%2F%3Ftab%3Dpricing" class="plan">
+        <h3>{{ plan.name }}</h3><strong>{{ plan.priceLabel }}</strong>
+        <span>{{ plan.periodLabel|lower }} erişim</span>
+        <span class="button">Paketi incele</span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  <section id="sss" class="wrap block faq">
+    <h2>Sık sorulanlar</h2>
+    <div>
+      <details><summary>Ücretsiz başlamak için ne gerekiyor?</summary><p>Bir kullanıcı adı ve şifreyle <a href="{{ signup }}">hesap oluştur</a>. Ön izleme için ödeme yapman gerekmez.</p></details>
+      <details><summary>Bilgisayarım kapalıyken kayıt yapılır mı?</summary><p>Evet. Otomatik kayıt sunucuda çalışır. Sunucunun açık, yayının erişilebilir ve üyeliğinin aktif olması gerekir. Kesintiler kaydın eksik kalmasına neden olabilir.</p></details>
+      <details><summary>Hangi yayınları kaydedebilirim?</summary><p>Yalnızca sana ait veya kaydetme iznin olan yayınları arşivle. Yayıncının haklarına ve platformun kurallarına uy.</p></details>
+      <details><summary>VIP üyeliği nasıl etkinleştiririm?</summary><p>Hesabına giriş yapıp VIP bölümünden istediğin paketi seç ve yöneticiye yaz. <a href="{{ contact }}" rel="noopener" target="_blank">Telegram üzerinden</a> de destek alabilirsin.</p></details>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap bar">{{ logo() }}<a href="{{ contact }}" target="_blank" rel="noopener"><img src="/static/brand/telegram.svg" width="19" height="19" alt="">Telegram desteği</a></div></footer>
+</body>
+</html>
