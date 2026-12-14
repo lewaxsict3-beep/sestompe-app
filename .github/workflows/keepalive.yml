@@ -1,23 +1,28 @@
-name: 7/24 Keep-Alive Ping
+name: Sestompe Render health
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/keepalive.yml']
+
+permissions: {}
 
 jobs:
-  ping:
+  health:
+    if: github.repository == 'lewaxsict3-beep/sestompe-app' || vars.SESTOMPE_URL != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Ping sestompe /health endpoint
+      - name: Verify the Render service
         env:
-          SESTOMPE_URL: ${{ secrets.SESTOMPE_URL || vars.SESTOMPE_URL }}
+          SESTOMPE_URL: ${{ secrets.SESTOMPE_URL || vars.SESTOMPE_URL || 'https://sestompe-app.onrender.com' }}
         run: |
-          if [ -z "$SESTOMPE_URL" ]; then
-            echo "SESTOMPE_URL tanimli degil."
-            exit 0
-          fi
-          TARGET="${SESTOMPE_URL%/}/health"
-          echo "Pinging $TARGET ..."
-          curl -fsS --max-time 35 --retry 2 "$TARGET"
-          echo ""
+          set -euo pipefail
+          curl -fsS --proto '=https' --connect-timeout 12 --max-time 90 \
+            --retry 2 --retry-delay 5 --retry-max-time 175 --retry-all-errors \
+            "${SESTOMPE_URL%/}/health" -o "$RUNNER_TEMP/health.json"
+          jq -e '.ok == true and .status == "alive"' "$RUNNER_TEMP/health.json" >/dev/null
+          echo "Sestompe is responding."
