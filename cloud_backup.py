@@ -251,8 +251,8 @@ class BackupManager:
 
         return {
             "enabled": os.environ.get("AUTO_BACKUP_ENABLED", "").lower() in ("1", "true", "yes"),
-            "scan_interval_minutes": int(os.environ.get("BACKUP_SCAN_MINUTES", "5") or 5),
-            "auto_backfill_existing": os.environ.get("BACKUP_AUTO_BACKFILL", "false").lower() in ("1", "true", "yes"),
+            "scan_interval_minutes": int(os.environ.get("BACKUP_SCAN_MINUTES", "3") or 3),
+            "auto_backfill_existing": os.environ.get("BACKUP_AUTO_BACKFILL", "true").lower() in ("1", "true", "yes"),
             "min_duration_sec": max(0, int(os.environ.get("BACKUP_MIN_DURATION", "5") or 5)),
             "only_finished": True,
             "telegram": {
@@ -290,8 +290,6 @@ class BackupManager:
                 if isinstance(saved, dict):
                     for k in ("scan_interval_minutes", "auto_backfill_existing", "min_duration_sec", "only_finished"):
                         if k in saved:
-                            if k == "auto_backfill_existing" and "BACKUP_AUTO_BACKFILL" in os.environ:
-                                continue
                             cfg[k] = saved[k]
                     if "enabled" in saved:
                         # Keep env-enabled backup active if saved file was created before any destination existed
@@ -729,9 +727,14 @@ class BackupManager:
     # Scanner & Worker Loops
     # ------------------------------------------------------------------
     def _scanner_loop(self):
-        time.sleep(3)
+        time.sleep(8)
+        if self.config.get("enabled"):
+            try:
+                self._run_scan_once(respect_auto_flag=True)
+            except Exception as e:
+                self.log("error", f"Başlangıç tarama hatası: {e}")
         while True:
-            interval = max(60, int(self.config.get("scan_interval_minutes") or 5) * 60)
+            interval = max(60, int(self.config.get("scan_interval_minutes") or 3) * 60)
             self._scan_event.wait(timeout=interval)
             self._scan_event.clear()
             if not self.config.get("enabled"):
@@ -755,8 +758,9 @@ class BackupManager:
 
         auto_backfill = bool(self.config.get("auto_backfill_existing"))
         min_dur = int(self.config.get("min_duration_sec") or 0)
-        cutoff_dt = datetime.now(timezone.utc) - timedelta(hours=48)
+        cutoff_dt = datetime.now(timezone.utc) - timedelta(hours=72)
         new_queued = 0
+        scanned_creators = 0
 
         if auto_backfill:
             for creator in tracked:
@@ -766,6 +770,7 @@ class BackupManager:
                 plat = (creator.get("platform") or "tiktok").strip().lower()
                 if not username:
                     continue
+                scanned_creators += 1
                 try:
                     res = self.fetch_profile_fn(platform=plat, username=username, sort="createdAt:desc", page=1, batch_pages=1)
                     items = res.get("items") or []
@@ -794,7 +799,10 @@ class BackupManager:
                 self.log("warn", f"Yerel kayıt yedek tarama uyarısı: {e}")
 
         if new_queued > 0:
-            self.log("info", f"Otomatik tarama tamamlandı: {new_queued} yeni yayın yedekleme kuyruğuna alındı.")
+            self.log("info", f"Otomatik tarama tamamlandı ({scanned_creators} yayıncı): {new_queued} yeni yayın yedekleme kuyruğuna alındı.")
+        elif not respect_auto_flag or not self.logs:
+            mode_note = "Bulut arşiv oto-tarama aktif" if auto_backfill else "Bulut arşiv oto-tarama kapalı"
+            self.log("info", f"Tarama tamamlandı ({scanned_creators}/{len(tracked)} yayıncı · {mode_note}): yeni yayın bulunamadı.")
 
     def send_telegram_notice(self, html_text):
         with self._cfg_lock:
