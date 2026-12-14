@@ -107,10 +107,97 @@
     background: var(--accent-soft);
     border-color: var(--accent-border);
   }
+  .admin-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 12px 20px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-sidebar);
+  }
+  .admin-tab-btn {
+    appearance: none;
+    background: transparent;
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    padding: 9px 14px 11px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 10px 10px 0 0;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .admin-tab-btn:hover {
+    color: var(--text);
+    background: var(--bg-elev);
+  }
+  .admin-tab-btn.active {
+    color: var(--text);
+    background: var(--bg-card);
+    border-color: var(--border);
+    border-bottom-color: var(--accent);
+  }
+  .admin-tab-pane {
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .admin-tab-pane.active {
+    display: flex;
+  }
+  .api-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .api-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .api-field label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .api-log-box {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    max-height: 210px;
+    overflow-y: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    line-height: 1.55;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .api-progress-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--bg-elev);
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .api-progress-bar {
+    height: 100%;
+    background: var(--emerald);
+    transition: width 0.25s ease;
+  }
   @media (max-width: 768px) {
     .admin-wrap { margin: 10px auto; padding: 0 8px 40px; }
     .admin-body { padding: 12px; }
     .admin-box { padding: 12px; }
+    .admin-tabs { padding: 10px 10px 0; gap: 4px; }
+    .admin-tab-btn { padding: 8px 10px 10px; font-size: 12px; }
   }
 </style>
 </head>
@@ -152,11 +239,224 @@
       </div>
     </div>
 
+    <div class="admin-tabs" role="tablist" aria-label="Yönetim Sekmeleri">
+      <button type="button" class="admin-tab-btn active" data-admin-tab="api" onclick="switchAdminTab('api')">
+        Telegram &amp; API Ayarları
+        <span class="badge" id="tabApiBadge">...</span>
+      </button>
+      <button type="button" class="admin-tab-btn" data-admin-tab="users" onclick="switchAdminTab('users')">
+        Üyeler &amp; VIP
+        <span class="badge" id="tabUsersBadge">0</span>
+      </button>
+      <button type="button" class="admin-tab-btn" data-admin-tab="messages" onclick="switchAdminTab('messages')">
+        Mesajlar
+        <span class="badge" id="tabMsgBadge">0</span>
+      </button>
+      <button type="button" class="admin-tab-btn" data-admin-tab="system" onclick="switchAdminTab('system')">
+        Hesaplar &amp; Temp-Mail
+      </button>
+    </div>
+
     <div class="admin-body">
       <div class="status-banner" id="err" style="margin:0"></div>
       <div id="toast" style="display:none;padding:10px 14px;border-radius:10px;background:var(--emerald-bg);border:1px solid rgba(16,185,129,0.38);color:var(--emerald-text);font-size:13px;font-weight:600"></div>
 
-      <!-- User & VIP Membership Management -->
+      <!-- TAB 1: Telegram, Drive, S3 & Auto-Backup API Settings -->
+      <div class="admin-tab-pane active" id="pane-api">
+        <div class="admin-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+            <div>
+              <strong style="font-size:15px">Bulut Yedekleme &amp; API Merkezi (Telegram · Google Drive · S3)</strong>
+              <div style="font-size:12px;color:var(--muted)">Tüm Telegram Bot, MTProto 2 GB Turbo, Google Drive ve otomatik kayıt ayarlarını buradan yönetin. Kaydettiğiniz ayarlar kalıcı bulut deposuna otomatik senkronlanır.</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <span class="badge" id="apiTgStatusBadge">Telegram: ...</span>
+              <span class="badge" id="apiGdStatusBadge">Drive: ...</span>
+              <span class="badge badge-mono" id="apiLedgerBadge">0 Video</span>
+              <span class="badge" id="apiQueueBadge">Kuyruk: 0</span>
+            </div>
+          </div>
+
+          <div id="apiActiveJobBox" style="display:none;padding:12px 14px;border-radius:12px;background:var(--bg-elev);border:1px solid var(--border-strong);margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+              <strong id="apiActiveJobTitle" style="font-size:13px">Yükleniyor...</strong>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="mono" id="apiActiveJobPct" style="font-size:12px;color:var(--emerald-text);font-weight:700">0%</span>
+                <button type="button" class="btn btn-xs btn-danger-soft" id="btnCancelActiveJob" onclick="cancelActiveBackupJob()">İptal</button>
+              </div>
+            </div>
+            <div class="api-progress-track"><div class="api-progress-bar" id="apiActiveJobBar" style="width:0%"></div></div>
+            <div id="apiActiveJobDetail" style="font-size:11.5px;color:var(--muted);margin-top:5px"></div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveAllApi" onclick="saveAdminApiConfig()">Tüm API Ayarlarını Kaydet</button>
+            <button type="button" class="btn btn-emerald btn-sm" id="btnScanBackupNow" onclick="triggerBackupScanNow()">Şimdi Tara &amp; Telegram'a Gönder</button>
+            <button type="button" class="btn btn-sm" id="btnBackfillTracked" onclick="backfillAllTrackedCreators()">Son Yayınları Arşivden Çek</button>
+            <button type="button" class="btn btn-sm" onclick="loadAdminApiStatus(true)">Durumu Yenile</button>
+            <span id="apiLastScanMeta" class="mono" style="font-size:11.5px;color:var(--muted);margin-left:auto">Son tarama: -</span>
+          </div>
+
+          <!-- General Auto-Backup & Direct Recorder Switches -->
+          <div style="padding:12px 14px;border-radius:12px;background:var(--bg-elev);border:1px solid var(--border)">
+            <strong style="font-size:13px">Genel Oto-Yedekleme &amp; 7/24 Canlı Kayıt Ayarları</strong>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:10px">
+              <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiBackupEnabled"> 7/24 Otomatik Yedekleme Aktif</label>
+              <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiAutoBackfill"> Bulut Arşiv Oto-Tarama (Son 72 saatteki biten yayınları otomatik Telegram'a gönder)</label>
+              <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiOnlyFinished"> Sadece Biten Yayınları Gönder</label>
+              <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiDirectEnabled"> 7/24 Canlı FFmpeg Oto-Kayıt</label>
+              <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiDirectDeleteAfter"> Yükleme Sonrası Sunucudan Sil</label>
+            </div>
+            <div class="api-grid">
+              <div class="api-field">
+                <label for="apiScanMin">Arşiv Tarama Aralığı (dakika)</label>
+                <input id="apiScanMin" type="number" min="1" max="120" class="vault-input" value="3">
+              </div>
+              <div class="api-field">
+                <label for="apiMinDur">Minimum Video Süresi (saniye)</label>
+                <input id="apiMinDur" type="number" min="0" max="3600" class="vault-input" value="5">
+              </div>
+              <div class="api-field">
+                <label for="apiDirectScanSec">Canlı Yayın Kontrol Aralığı (sn)</label>
+                <input id="apiDirectScanSec" type="number" min="5" max="120" class="vault-input" value="8">
+              </div>
+              <div class="api-field">
+                <label for="apiDirectMaxConc">Eşzamanlı Kayıt Limiti (0 = Sınırsız)</label>
+                <input id="apiDirectMaxConc" type="number" min="0" max="50" class="vault-input" value="0">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Telegram Bot + MTProto API Card -->
+        <div class="admin-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+            <div>
+              <strong style="font-size:14px">Telegram Bot &amp; MTProto Turbo API (2 GB Tek Parça)</strong>
+              <div style="font-size:12px;color:var(--muted)">Bot Token + Chat ID zorunludur. API ID ve API Hash girildiğinde 50 MB sınırı kalkar ve 2 GB'a kadar tek parça yükler.</div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiTgEnabled"> Telegram Aktif</label>
+              <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiTgNotif"> Canlı Başladı Bildirimi</label>
+            </div>
+          </div>
+          <div class="api-grid">
+            <div class="api-field">
+              <label for="apiTgToken">Telegram Bot Token (@BotFather)</label>
+              <input id="apiTgToken" type="text" class="vault-input mono" placeholder="123456:ABC... (boş = mevcut korunur)" autocomplete="off">
+            </div>
+            <div class="api-field">
+              <label for="apiTgChatId">Kanal / Grup Chat ID veya t.me Linki</label>
+              <div style="display:flex;gap:6px">
+                <input id="apiTgChatId" type="text" class="vault-input mono" style="flex:1" placeholder="-100... veya @kanal" autocomplete="off">
+                <button type="button" class="btn btn-sm" id="btnDetectTgChat" onclick="detectAdminTgChats()">Oto-Algıla</button>
+              </div>
+            </div>
+            <div class="api-field">
+              <label for="apiTgApiId">MTProto API ID (my.telegram.org)</label>
+              <input id="apiTgApiId" type="text" class="vault-input mono" placeholder="Örn: 30926324" autocomplete="off">
+            </div>
+            <div class="api-field">
+              <label for="apiTgApiHash">MTProto API Hash</label>
+              <input id="apiTgApiHash" type="text" class="vault-input mono" placeholder="32 haneli hash (boş = mevcut korunur)" autocomplete="off">
+            </div>
+          </div>
+          <div id="apiTgDetectedChats" style="display:none;margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--bg-elev);border:1px solid var(--border);font-size:12px"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+            <button type="button" class="btn btn-emerald btn-sm" id="btnTestTg" onclick="saveAndTestTelegram()">Kaydet &amp; Telegram'ı Test Et</button>
+            <span id="apiTgTestRes" style="font-size:12px;color:var(--muted)"></span>
+          </div>
+        </div>
+
+        <!-- Google Drive OAuth2 API Card -->
+        <div class="admin-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+            <div>
+              <strong style="font-size:14px">Google Drive API (OAuth2 · Sınırsız Boyut)</strong>
+              <div style="font-size:12px;color:var(--muted)">Google Cloud Console OAuth 2.0 Web Client bilgilerini girin ve aşağıdaki Redirect URI'yi yetkilendirin.</div>
+            </div>
+            <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiGdEnabled"> Google Drive Aktif</label>
+          </div>
+          <div class="api-grid">
+            <div class="api-field">
+              <label for="apiGdClientId">Google Client ID</label>
+              <input id="apiGdClientId" type="text" class="vault-input mono" placeholder="...apps.googleusercontent.com" autocomplete="off">
+            </div>
+            <div class="api-field">
+              <label for="apiGdClientSecret">Google Client Secret</label>
+              <input id="apiGdClientSecret" type="text" class="vault-input mono" placeholder="GOCSPX-... (boş = mevcut korunur)" autocomplete="off">
+            </div>
+            <div class="api-field">
+              <label for="apiGdFolderId">Hedef Klasör ID (Opsiyonel)</label>
+              <input id="apiGdFolderId" type="text" class="vault-input mono" placeholder="Boş = Sestompe Arşiv klasörü" autocomplete="off">
+            </div>
+            <div class="api-field">
+              <label for="apiGdRedirectUri">OAuth Redirect URI (Google Cloud'a ekleyin)</label>
+              <div style="display:flex;gap:6px">
+                <input id="apiGdRedirectUri" type="text" class="vault-input mono" style="flex:1" readonly>
+                <button type="button" class="btn btn-sm" onclick="copyGdRedirectUri()">Kopyala</button>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+            <button type="button" class="btn btn-primary btn-sm" onclick="connectAdminGdrive()">Google ile Bağlan</button>
+            <button type="button" class="btn btn-sm" id="btnTestGd" onclick="testAdminGdrive()">Drive Bağlantısını Test Et</button>
+            <span id="apiGdTestRes" style="font-size:12px;color:var(--muted)"></span>
+          </div>
+        </div>
+
+        <!-- S3 / R2 / B2 Optional API Card -->
+        <details class="admin-box">
+          <summary style="cursor:pointer;font-weight:700;font-size:13.5px;user-select:none">S3 / Cloudflare R2 / Backblaze B2 API Ayarları (Opsiyonel)</summary>
+          <div style="margin-top:10px">
+            <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiS3Enabled"> S3 Yedekleme Aktif</label>
+            <div class="api-grid">
+              <div class="api-field">
+                <label for="apiS3Endpoint">Endpoint URL</label>
+                <input id="apiS3Endpoint" type="text" class="vault-input mono" placeholder="https://....r2.cloudflarestorage.com">
+              </div>
+              <div class="api-field">
+                <label for="apiS3Bucket">Bucket Adı</label>
+                <input id="apiS3Bucket" type="text" class="vault-input mono" placeholder="sestompe-archive">
+              </div>
+              <div class="api-field">
+                <label for="apiS3Access">Access Key</label>
+                <input id="apiS3Access" type="text" class="vault-input mono" autocomplete="off">
+              </div>
+              <div class="api-field">
+                <label for="apiS3Secret">Secret Key</label>
+                <input id="apiS3Secret" type="text" class="vault-input mono" placeholder="boş = mevcut korunur" autocomplete="off">
+              </div>
+              <div class="api-field">
+                <label for="apiS3Region">Region</label>
+                <input id="apiS3Region" type="text" class="vault-input mono" value="auto">
+              </div>
+              <div class="api-field">
+                <label for="apiS3PublicUrl">Public Base URL (Opsiyonel)</label>
+                <input id="apiS3PublicUrl" type="text" class="vault-input mono" placeholder="https://cdn.example.com">
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+              <button type="button" class="btn btn-sm" id="btnTestS3" onclick="testAdminS3()">S3 Bağlantısını Test Et</button>
+              <span id="apiS3TestRes" style="font-size:12px;color:var(--muted)"></span>
+            </div>
+          </div>
+        </details>
+
+        <!-- Live Backup Logs & Recent Jobs -->
+        <div class="admin-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+            <strong style="font-size:13.5px">Canlı Yedekleme &amp; Telegram Gönderim Logları</strong>
+            <span class="mono" style="font-size:11.5px;color:var(--muted)" id="apiJobsMeta">Son işlemler otomatik yenilenir</span>
+          </div>
+          <div class="api-log-box" id="apiBackupLogs">
+            <div style="color:var(--muted)">Loglar yükleniyor...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: User & VIP Membership Management -->
+      <div class="admin-tab-pane" id="pane-users">
       <div class="admin-box">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">
           <div>
@@ -204,8 +504,10 @@
           </table>
         </div>
       </div>
+      </div>
 
-      <!-- In-Site Membership & Contact Inbox -->
+      <!-- TAB 3: In-Site Membership & Contact Inbox -->
+      <div class="admin-tab-pane" id="pane-messages">
       <div class="admin-box">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
           <div>
@@ -218,8 +520,10 @@
           <div style="font-size:12.5px;color:var(--muted)">Mesajlar yükleniyor...</div>
         </div>
       </div>
+      </div>
 
-      <!-- Connect Own LivestreamRecorder Account (for Pro/Owned Quotas) -->
+      <!-- TAB 4: Connect Own LivestreamRecorder Account & Temp-Mail Pool -->
+      <div class="admin-tab-pane" id="pane-system">
       <div class="admin-box">
         <strong style="font-size:13.5px">Kendi LivestreamRecorder Hesabını Bağla (Opsiyonel)</strong>
         <div style="font-size:12px;color:var(--muted);margin:4px 0 10px">
@@ -259,6 +563,7 @@
         <button class="btn btn-primary btn-sm" id="btnSwitchAcc" onclick="switchNewTempAccount()">Yeni Temp-Mail Hesabına Geç</button>
         <button class="btn btn-sm" onclick="refreshServerActions()">Action ID Yenile</button>
         <button class="btn btn-sm" onclick="clearServerCache()">Önbelleği Temizle (<span id="adminCacheCount">0</span>)</button>
+      </div>
       </div>
     </div>
   </div>
@@ -418,6 +723,8 @@ async function loadAdminUsers() {
       mb.textContent = `${vipCount} Aktif VIP · ${users.length} Toplam`;
       mb.className = vipCount > 0 ? 'badge badge-emerald' : 'badge';
     }
+    const tub = document.getElementById('tabUsersBadge');
+    if (tub) tub.textContent = `${users.length}`;
     const body = document.getElementById('adminUsersBody');
     if (!body) return;
     if (!users.length) {
@@ -577,6 +884,11 @@ async function loadAdminMessages() {
       badge.textContent = `${j.unreadTotal || 0} Yeni Mesaj`;
       badge.className = (j.unreadTotal || 0) > 0 ? 'badge badge-amber' : 'badge';
     }
+    const tmb = document.getElementById('tabMsgBadge');
+    if (tmb) {
+      tmb.textContent = `${j.unreadTotal || 0}`;
+      tmb.className = (j.unreadTotal || 0) > 0 ? 'badge badge-amber' : 'badge';
+    }
     const wrap = document.getElementById('adminMessagesWrap');
     if (!wrap) return;
     if (!threads.length) {
@@ -684,8 +996,393 @@ async function connectOwnLsrAccount(e) {
   }
 }
 
+let _apiFormHydrated = false;
+let _activeBackupJobId = '';
+
+function switchAdminTab(tab) {
+  const valid = ['api', 'users', 'messages', 'system'];
+  const target = valid.includes(tab) ? tab : 'api';
+  document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.adminTab === target);
+  });
+  document.querySelectorAll('.admin-tab-pane').forEach(pane => {
+    pane.classList.toggle('active', pane.id === `pane-${target}`);
+  });
+  try { localStorage.setItem('sestompe_admin_tab', target); } catch (e) {}
+}
+
+(function initAdminTab() {
+  const hash = (window.location.hash || '').replace('#', '').trim();
+  let saved = '';
+  try { saved = localStorage.getItem('sestompe_admin_tab') || ''; } catch (e) {}
+  switchAdminTab(hash || saved || 'api');
+  const redirInp = document.getElementById('apiGdRedirectUri');
+  if (redirInp) redirInp.value = `${window.location.origin}/api/backup/gdrive/callback`;
+})();
+
+async function loadAdminApiStatus(forceHydrate = false) {
+  try {
+    const [rb, rd] = await Promise.all([
+      fetch('/api/backup/status'),
+      fetch('/api/direct/status'),
+    ]);
+    if (rb.status === 401) { window.location.reload(); return; }
+    const jb = await rb.json();
+    const jd = rd.ok ? await rd.json() : {};
+    if (!jb.ok) return;
+
+    const cfg = jb.config || {};
+    const tg = cfg.telegram || {};
+    const gd = cfg.gdrive || {};
+    const s3 = cfg.s3 || {};
+    const dcfg = jd.config || {};
+
+    // Update top status badges
+    const tgBadge = document.getElementById('apiTgStatusBadge');
+    const gdBadge = document.getElementById('apiGdStatusBadge');
+    const ledBadge = document.getElementById('apiLedgerBadge');
+    const qBadge = document.getElementById('apiQueueBadge');
+    const tabApiBadge = document.getElementById('tabApiBadge');
+
+    const tgActive = Boolean(tg.enabled && tg.hasBotToken && tg.chat_id);
+    const tgTurbo = Boolean(tgActive && tg.api_id && tg.hasApiHash && cfg.telethonAvailable);
+    if (tgBadge) {
+      tgBadge.textContent = tgActive ? (tgTurbo ? 'Telegram: 2GB Turbo' : 'Telegram: Bot API') : 'Telegram: Kapalı';
+      tgBadge.className = tgActive ? 'badge badge-emerald' : 'badge badge-amber';
+    }
+    if (tabApiBadge) {
+      tabApiBadge.textContent = tgActive ? 'Aktif' : 'Ayar Gerekli';
+      tabApiBadge.className = tgActive ? 'badge badge-emerald' : 'badge badge-amber';
+    }
+    const gdActive = Boolean(gd.enabled && gd.hasRefreshToken);
+    if (gdBadge) {
+      gdBadge.textContent = gdActive ? 'Drive: Bağlı' : (gd.hasRefreshToken ? 'Drive: Hazır' : 'Drive: Kapalı');
+      gdBadge.className = gdActive ? 'badge badge-emerald' : 'badge';
+    }
+    if (ledBadge) ledBadge.textContent = `${jb.ledgerCount || 0} Yedekli Video`;
+    const qLen = (jb.queue || []).length + (jb.activeJob ? 1 : 0);
+    if (qBadge) {
+      qBadge.textContent = `Kuyruk: ${qLen}`;
+      qBadge.className = qLen > 0 ? 'badge badge-emerald' : 'badge';
+    }
+
+    const lastScanEl = document.getElementById('apiLastScanMeta');
+    if (lastScanEl) {
+      lastScanEl.textContent = `Son tarama: ${jb.lastScanAt ? fmtShortDate(jb.lastScanAt) : 'Henüz yok'} · Sonraki: ${jb.nextScanInSec ?? '-'}sn`;
+    }
+
+    // Active upload job bar
+    const ajBox = document.getElementById('apiActiveJobBox');
+    const aj = jb.activeJob;
+    if (aj && ajBox) {
+      _activeBackupJobId = aj.jobId || '';
+      ajBox.style.display = 'block';
+      document.getElementById('apiActiveJobTitle').textContent = `@${aj.username || 'stream'} (${aj.platform || 'tiktok'}) → ${(aj.destinations || []).join(', ')}`;
+      const pct = Math.max(0, Math.min(100, Math.round(Number(aj.percent || 0))));
+      document.getElementById('apiActiveJobPct').textContent = `${pct}%`;
+      document.getElementById('apiActiveJobBar').style.width = `${pct}%`;
+      document.getElementById('apiActiveJobDetail').textContent = aj.detail || aj.stage || '';
+    } else if (ajBox) {
+      _activeBackupJobId = '';
+      ajBox.style.display = 'none';
+    }
+
+    // Hydrate form fields once (or when explicitly refreshed)
+    if (!_apiFormHydrated || forceHydrate) {
+      _apiFormHydrated = true;
+      document.getElementById('apiBackupEnabled').checked = Boolean(cfg.enabled);
+      document.getElementById('apiAutoBackfill').checked = Boolean(cfg.auto_backfill_existing);
+      document.getElementById('apiOnlyFinished').checked = cfg.only_finished !== false;
+      document.getElementById('apiScanMin').value = cfg.scan_interval_minutes || 3;
+      document.getElementById('apiMinDur').value = cfg.min_duration_sec ?? 5;
+
+      document.getElementById('apiDirectEnabled').checked = dcfg.auto_record_enabled !== false;
+      document.getElementById('apiDirectDeleteAfter').checked = Boolean(dcfg.delete_local_after_vault);
+      document.getElementById('apiDirectScanSec').value = dcfg.scan_interval_sec || 8;
+      document.getElementById('apiDirectMaxConc').value = dcfg.max_concurrent ?? 0;
+
+      document.getElementById('apiTgEnabled').checked = Boolean(tg.enabled);
+      document.getElementById('apiTgNotif').checked = tg.send_notifications !== false;
+      document.getElementById('apiTgToken').value = tg.bot_token || '';
+      document.getElementById('apiTgChatId').value = tg.chat_id || '';
+      document.getElementById('apiTgApiId').value = tg.api_id || '';
+      document.getElementById('apiTgApiHash').value = tg.api_hash || '';
+
+      document.getElementById('apiGdEnabled').checked = Boolean(gd.enabled);
+      document.getElementById('apiGdClientId').value = gd.client_id || '';
+      document.getElementById('apiGdClientSecret').value = gd.client_secret || '';
+      document.getElementById('apiGdFolderId').value = gd.folder_id || '';
+
+      document.getElementById('apiS3Enabled').checked = Boolean(s3.enabled);
+      document.getElementById('apiS3Endpoint').value = s3.endpoint_url || '';
+      document.getElementById('apiS3Bucket').value = s3.bucket || '';
+      document.getElementById('apiS3Access').value = s3.access_key || '';
+      document.getElementById('apiS3Secret').value = s3.secret_key || '';
+      document.getElementById('apiS3Region').value = s3.region || 'auto';
+      document.getElementById('apiS3PublicUrl').value = s3.public_base_url || '';
+    }
+
+    // Live logs
+    const logsEl = document.getElementById('apiBackupLogs');
+    if (logsEl) {
+      const logs = jb.logs || [];
+      if (!logs.length) {
+        logsEl.innerHTML = '<div style="color:var(--muted)">Henüz yedekleme logu yok. "Şimdi Tara & Telegram\'a Gönder" butonuna basarak anında test edebilirsiniz.</div>';
+      } else {
+        logsEl.innerHTML = logs.slice(0, 40).map(l => {
+          const col = l.level === 'error' ? 'var(--crimson-text)' : (l.level === 'warn' ? 'var(--amber-text)' : 'var(--text)');
+          const ts = l.ts ? fmtShortDate(l.ts) : '';
+          return `<div style="color:${col}"><span style="color:var(--muted)">[${escHtml(ts)}]</span> ${escHtml(l.msg)}</div>`;
+        }).join('');
+      }
+    }
+  } catch (e) {}
+}
+
+async function saveAdminApiConfig(silentToast = false) {
+  showError('');
+  const btn = document.getElementById('btnSaveAllApi');
+  if (btn) btn.disabled = true;
+  try {
+    const backupPayload = {
+      enabled: document.getElementById('apiBackupEnabled').checked,
+      auto_backfill_existing: document.getElementById('apiAutoBackfill').checked,
+      only_finished: document.getElementById('apiOnlyFinished').checked,
+      scan_interval_minutes: parseInt(document.getElementById('apiScanMin').value || '3', 10),
+      min_duration_sec: parseInt(document.getElementById('apiMinDur').value || '5', 10),
+      telegram: {
+        enabled: document.getElementById('apiTgEnabled').checked,
+        send_notifications: document.getElementById('apiTgNotif').checked,
+        bot_token: document.getElementById('apiTgToken').value.trim(),
+        chat_id: document.getElementById('apiTgChatId').value.trim(),
+        api_id: document.getElementById('apiTgApiId').value.trim(),
+        api_hash: document.getElementById('apiTgApiHash').value.trim(),
+      },
+      gdrive: {
+        enabled: document.getElementById('apiGdEnabled').checked,
+        client_id: document.getElementById('apiGdClientId').value.trim(),
+        client_secret: document.getElementById('apiGdClientSecret').value.trim(),
+        folder_id: document.getElementById('apiGdFolderId').value.trim(),
+      },
+      s3: {
+        enabled: document.getElementById('apiS3Enabled').checked,
+        endpoint_url: document.getElementById('apiS3Endpoint').value.trim(),
+        bucket: document.getElementById('apiS3Bucket').value.trim(),
+        access_key: document.getElementById('apiS3Access').value.trim(),
+        secret_key: document.getElementById('apiS3Secret').value.trim(),
+        region: document.getElementById('apiS3Region').value.trim() || 'auto',
+        public_base_url: document.getElementById('apiS3PublicUrl').value.trim(),
+      },
+    };
+    const directPayload = {
+      auto_record_enabled: document.getElementById('apiDirectEnabled').checked,
+      delete_local_after_vault: document.getElementById('apiDirectDeleteAfter').checked,
+      scan_interval_sec: parseInt(document.getElementById('apiDirectScanSec').value || '8', 10),
+      max_concurrent: parseInt(document.getElementById('apiDirectMaxConc').value || '0', 10),
+    };
+
+    const [rb, rd] = await Promise.all([
+      fetch('/api/backup/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(backupPayload),
+      }),
+      fetch('/api/direct/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(directPayload),
+      }),
+    ]);
+    const jb = await rb.json();
+    const jd = await rd.json();
+    if (!jb.ok) throw new Error(jb.error || 'Yedekleme ayarları kaydedilemedi');
+    if (!jd.ok) throw new Error(jd.error || 'Canlı kayıt ayarları kaydedilemedi');
+    if (!silentToast) showToast('Tüm API ve yedekleme ayarları kaydedildi.');
+    await loadAdminApiStatus(true);
+    return true;
+  } catch (err) {
+    showError(err.message);
+    return false;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function saveAndTestTelegram() {
+  const resEl = document.getElementById('apiTgTestRes');
+  const btn = document.getElementById('btnTestTg');
+  btn.disabled = true;
+  if (resEl) { resEl.textContent = 'Kaydediliyor ve test ediliyor...'; resEl.style.color = 'var(--muted)'; }
+  try {
+    const saved = await saveAdminApiConfig(true);
+    if (!saved) return;
+    const r = await fetch('/api/backup/test/telegram', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Telegram testi başarısız');
+    const msg = `Başarılı: ${j.bot || 'Bot'} · Chat: ${j.resolvedChatId || '-'} · ${j.mode || ''}`;
+    if (resEl) { resEl.textContent = msg; resEl.style.color = 'var(--emerald-text)'; }
+    showToast('Telegram bağlantısı doğrulandı ve test mesajı gönderildi.');
+    await loadAdminApiStatus(true);
+  } catch (err) {
+    if (resEl) { resEl.textContent = 'Hata: ' + err.message; resEl.style.color = 'var(--crimson-text)'; }
+    showError('Telegram test hatası: ' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function detectAdminTgChats() {
+  const box = document.getElementById('apiTgDetectedChats');
+  const btn = document.getElementById('btnDetectTgChat');
+  btn.disabled = true;
+  showError('');
+  try {
+    const tok = document.getElementById('apiTgToken').value.trim();
+    const body = tok && !tok.startsWith('••••') ? { bot_token: tok } : {};
+    const r = await fetch('/api/backup/telegram/detect-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Chat algılanamadı');
+    const chats = j.chats || [];
+    if (!chats.length) {
+      box.style.display = 'block';
+      box.innerHTML = 'Aktif sohbet bulunamadı. Botu kanal/gruba yönetici yapıp bir mesaj yazdıktan sonra tekrar tıklayın.';
+      return;
+    }
+    box.style.display = 'block';
+    box.innerHTML = '<div style="margin-bottom:6px;font-weight:600">Bulunan Kanallar / Gruplar (seçmek için tıklayın):</div>' +
+      chats.map(c => `<button type="button" class="btn btn-xs" style="margin:2px 4px 2px 0" onclick="pickDetectedChat('${escHtml(c.id)}')">${escHtml(c.title || c.username || c.id)} (${escHtml(c.id)})</button>`).join('');
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function pickDetectedChat(chatId) {
+  document.getElementById('apiTgChatId').value = chatId;
+  showToast(`Chat ID seçildi: ${chatId}. Kaydetmeyi unutmayın.`);
+}
+
+async function triggerBackupScanNow() {
+  const btn = document.getElementById('btnScanBackupNow');
+  btn.disabled = true;
+  showError('');
+  try {
+    await saveAdminApiConfig(true);
+    const r = await fetch('/api/backup/scan-now', { method: 'POST' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Tarama başlatılamadı');
+    showToast(j.message || 'Tarama başlatıldı! Yeni yayınlar Telegram kuyruğuna alınıyor...');
+    setTimeout(() => loadAdminApiStatus(false), 1800);
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function backfillAllTrackedCreators() {
+  const btn = document.getElementById('btnBackfillTracked');
+  btn.disabled = true;
+  showError('');
+  try {
+    const rt = await fetch('/api/cloud/tracked');
+    const jt = await rt.json();
+    const list = (jt.items || []).filter(c => c.autoRecord !== false);
+    if (!list.length) throw new Error('Takip edilen aktif yayıncı bulunamadı.');
+    let totalQueued = 0;
+    for (const c of list) {
+      const rb = await fetch('/api/backup/backfill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: c.platform || 'tiktok', username: c.username, maxPages: 1 }),
+      });
+      const jb = await rb.json();
+      if (jb.ok) totalQueued += Number(jb.queuedCount || 0);
+    }
+    showToast(`Arşiv taraması tamamlandı: ${list.length} yayıncıdan ${totalQueued} video Telegram kuyruğuna eklendi.`);
+    await loadAdminApiStatus(false);
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function cancelActiveBackupJob() {
+  if (!_activeBackupJobId) return;
+  await fetch('/api/backup/cancel', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jobId: _activeBackupJobId }),
+  });
+  showToast('Aktif yükleme iptal ediliyor...');
+  setTimeout(() => loadAdminApiStatus(false), 1000);
+}
+
+function copyGdRedirectUri() {
+  const el = document.getElementById('apiGdRedirectUri');
+  if (!el) return;
+  navigator.clipboard?.writeText(el.value).then(() => showToast('Redirect URI kopyalandı.')).catch(() => {
+    el.select();
+    document.execCommand('copy');
+    showToast('Redirect URI kopyalandı.');
+  });
+}
+
+async function connectAdminGdrive() {
+  showError('');
+  const saved = await saveAdminApiConfig(true);
+  if (!saved) return;
+  try {
+    const redir = document.getElementById('apiGdRedirectUri').value.trim();
+    const r = await fetch(`/api/backup/gdrive/auth-url?redirect_uri=${encodeURIComponent(redir)}`);
+    const j = await r.json();
+    if (!j.ok || !j.authUrl) throw new Error(j.error || 'Google OAuth bağlantısı oluşturulamadı');
+    window.open(j.authUrl, '_blank', 'noopener');
+    showToast('Google yetkilendirme sayfası açıldı.');
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+async function testAdminGdrive() {
+  const resEl = document.getElementById('apiGdTestRes');
+  try {
+    const r = await fetch('/api/backup/test/gdrive', { method: 'POST' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Drive testi başarısız');
+    if (resEl) { resEl.textContent = `Bağlı: ${j.email || j.user || 'Google Drive'}`; resEl.style.color = 'var(--emerald-text)'; }
+    showToast('Google Drive bağlantısı başarılı.');
+  } catch (err) {
+    if (resEl) { resEl.textContent = 'Hata: ' + err.message; resEl.style.color = 'var(--crimson-text)'; }
+    showError(err.message);
+  }
+}
+
+async function testAdminS3() {
+  const resEl = document.getElementById('apiS3TestRes');
+  try {
+    await saveAdminApiConfig(true);
+    const r = await fetch('/api/backup/test/s3', { method: 'POST' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'S3 testi başarısız');
+    if (resEl) { resEl.textContent = `Bağlı: ${j.bucket || 'S3'}`; resEl.style.color = 'var(--emerald-text)'; }
+    showToast('S3 bağlantısı başarılı.');
+  } catch (err) {
+    if (resEl) { resEl.textContent = 'Hata: ' + err.message; resEl.style.color = 'var(--crimson-text)'; }
+    showError(err.message);
+  }
+}
+
 setInterval(loadAccountStatus, 5000);
 setInterval(loadAdminMessages, 6000);
+setInterval(() => loadAdminApiStatus(false), 5000);
+loadAdminApiStatus(true);
 loadAccountStatus();
 loadAdminUsers();
 loadAdminMessages();
