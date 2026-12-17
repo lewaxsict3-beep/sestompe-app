@@ -376,6 +376,10 @@ class DirectRecorderManager:
                     for k in cfg:
                         if k not in saved:
                             continue
+                        if k == "max_concurrent" and "DIRECT_MAX_CONCURRENT" in os.environ:
+                            continue
+                        if k == "delete_local_after_vault" and "DIRECT_DELETE_AFTER_VAULT" in os.environ:
+                            continue
                         if k == "roll_chunk_mb" and "DIRECT_ROLL_MB" in os.environ:
                             continue
                         if k == "roll_chunk_minutes" and "DIRECT_ROLL_MINUTES" in os.environ:
@@ -496,6 +500,8 @@ class DirectRecorderManager:
                 "-hide_banner",
                 "-loglevel",
                 "error",
+                "-threads",
+                "1",
                 "-y",
                 "-allowed_extensions",
                 "ALL",
@@ -532,6 +538,8 @@ class DirectRecorderManager:
                 "-hide_banner",
                 "-loglevel",
                 "error",
+                "-threads",
+                "1",
                 "-y",
                 "-f",
                 "concat",
@@ -572,6 +580,8 @@ class DirectRecorderManager:
                     "-hide_banner",
                     "-loglevel",
                     "error",
+                    "-threads",
+                    "1",
                     "-y",
                     "-i",
                     src_path,
@@ -1336,6 +1346,8 @@ class DirectRecorderManager:
             "-hide_banner",
             "-loglevel",
             "warning",
+            "-threads",
+            "1",
             "-y",
             "-user_agent",
             DEFAULT_UA,
