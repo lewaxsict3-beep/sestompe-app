@@ -12,6 +12,7 @@ always purged in a `finally` block (0 MB retained on local/server disk).
 """
 import asyncio
 import collections
+import gc
 import hashlib
 import json
 import math
@@ -57,6 +58,9 @@ DEFAULT_UA = (
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0.0.0 Safari/537.36"
 )
+# Render Free mounts /tmp with a hard 2 GB volume cap; keep total /tmp usage strictly below it.
+_DEFAULT_TMP_CAP_MB = 1650 if os.name != "nt" else 0
+_TMP_CAP_BYTES = max(0, int(os.environ.get("SESTOMPE_TMP_CAP_MB", str(_DEFAULT_TMP_CAP_MB)) or 0)) * 1024 * 1024
 
 
 def normalize_telegram_chat_candidates(raw_chat_id):
@@ -212,10 +216,12 @@ class BackupManager:
         self._start_lock = threading.Lock()
         self._scan_event = threading.Event()
         self._last_scan_at = 0.0
+        self._last_cap_warn_at = 0.0
         self._last_live_state = {}  # (platform, username) -> bool
 
         self.config = self._load_config()
         self.ledger = self._load_ledger()
+        self._seed_monthly_usage_from_ledger()
 
     def attach_direct_recorder(self, resolve_local_file_fn, list_local_recordings_fn, on_upload_complete_fn=None):
         """Attach local DirectRecorder resolvers so direct_* recordings upload from local MP4 without remote Strapi errors."""
@@ -253,6 +259,10 @@ class BackupManager:
             "enabled": os.environ.get("AUTO_BACKUP_ENABLED", "").lower() in ("1", "true", "yes"),
             "scan_interval_minutes": int(os.environ.get("BACKUP_SCAN_MINUTES", "3") or 3),
             "auto_backfill_existing": os.environ.get("BACKUP_AUTO_BACKFILL", "true").lower() in ("1", "true", "yes"),
+            "backfill_hours": max(1, min(168, int(os.environ.get("BACKUP_BACKFILL_HOURS", "12") or 12))),
+            "max_new_per_scan": max(1, min(50, int(os.environ.get("BACKUP_MAX_NEW_PER_SCAN", "3") or 3))),
+            "monthly_bandwidth_cap_gb": max(0, min(5000, int(os.environ.get("BACKUP_MONTHLY_CAP_GB", "80") or 80))),
+            "monthly_usage": {},
             "min_duration_sec": max(0, int(os.environ.get("BACKUP_MIN_DURATION", "5") or 5)),
             "only_finished": True,
             "telegram": {
@@ -288,9 +298,26 @@ class BackupManager:
                 with open(self.config_file, encoding="utf-8") as f:
                     saved = json.load(f)
                 if isinstance(saved, dict):
-                    for k in ("scan_interval_minutes", "auto_backfill_existing", "min_duration_sec", "only_finished"):
+                    for k in (
+                        "scan_interval_minutes",
+                        "auto_backfill_existing",
+                        "backfill_hours",
+                        "max_new_per_scan",
+                        "monthly_bandwidth_cap_gb",
+                        "min_duration_sec",
+                        "only_finished",
+                    ):
                         if k in saved:
                             cfg[k] = saved[k]
+                    if isinstance(saved.get("monthly_usage"), dict):
+                        cleaned_usage = {}
+                        for mk, mv in saved["monthly_usage"].items():
+                            if re.fullmatch(r"\d{4}-\d{2}", str(mk)):
+                                try:
+                                    cleaned_usage[str(mk)] = max(0, int(mv))
+                                except Exception:
+                                    pass
+                        cfg["monthly_usage"] = cleaned_usage
                     if "enabled" in saved:
                         # Keep env-enabled backup active if saved file was created before any destination existed
                         if saved["enabled"] or not cfg["enabled"]:
@@ -325,6 +352,9 @@ class BackupManager:
                 "enabled": bool(c.get("enabled")),
                 "scan_interval_minutes": int(c.get("scan_interval_minutes") or 5),
                 "auto_backfill_existing": bool(c.get("auto_backfill_existing")),
+                "backfill_hours": max(1, int(c.get("backfill_hours") or 12)),
+                "max_new_per_scan": max(1, int(c.get("max_new_per_scan") or 3)),
+                "monthly_bandwidth_cap_gb": max(0, int(c.get("monthly_bandwidth_cap_gb") if c.get("monthly_bandwidth_cap_gb") is not None else 80)),
                 "min_duration_sec": int(c.get("min_duration_sec") or 0),
                 "only_finished": bool(c.get("only_finished", True)),
                 "telethonAvailable": HAS_TELETHON,
@@ -377,6 +407,12 @@ class BackupManager:
                 self.config["scan_interval_minutes"] = max(1, min(120, int(patch["scan_interval_minutes"] or 5)))
             if "auto_backfill_existing" in patch:
                 self.config["auto_backfill_existing"] = bool(patch["auto_backfill_existing"])
+            if "backfill_hours" in patch:
+                self.config["backfill_hours"] = max(1, min(168, int(patch["backfill_hours"] or 12)))
+            if "max_new_per_scan" in patch:
+                self.config["max_new_per_scan"] = max(1, min(50, int(patch["max_new_per_scan"] or 3)))
+            if "monthly_bandwidth_cap_gb" in patch:
+                self.config["monthly_bandwidth_cap_gb"] = max(0, min(5000, int(patch["monthly_bandwidth_cap_gb"] if patch["monthly_bandwidth_cap_gb"] is not None else 80)))
             if "min_duration_sec" in patch:
                 self.config["min_duration_sec"] = max(0, int(patch["min_duration_sec"] or 0))
             if "only_finished" in patch:
@@ -421,6 +457,104 @@ class BackupManager:
         with open(self.ledger_file, "w", encoding="utf-8") as f:
             json.dump(self.ledger, f, indent=2, ensure_ascii=False)
 
+    @staticmethod
+    def _month_key():
+        return datetime.now(timezone.utc).strftime("%Y-%m")
+
+    def _seed_monthly_usage_from_ledger(self):
+        """Ensure current month bandwidth counter includes already-recorded ledger uploads."""
+        mk = self._month_key()
+        with self._cfg_lock:
+            usage = self.config.setdefault("monthly_usage", {})
+            if mk in usage:
+                return
+        total = 0
+        with self._ledger_lock:
+            for entry in self.ledger.values():
+                if not isinstance(entry, dict):
+                    continue
+                dests = entry.get("destinations") or {}
+                ok_dests = sum(1 for v in dests.values() if isinstance(v, dict) and v.get("ok"))
+                if ok_dests <= 0:
+                    continue
+                ts = str(entry.get("updatedAt") or "")
+                if ts.startswith(mk):
+                    total += max(0, int(entry.get("sizeBytes") or 0)) * ok_dests
+        with self._cfg_lock:
+            usage = self.config.setdefault("monthly_usage", {})
+            if mk not in usage:
+                usage[mk] = total
+                try:
+                    self._save_config()
+                except Exception:
+                    pass
+
+    def _get_monthly_uploaded_bytes(self):
+        mk = self._month_key()
+        with self._cfg_lock:
+            usage = self.config.get("monthly_usage") or {}
+            return max(0, int(usage.get(mk) or 0))
+
+    def _add_monthly_uploaded_bytes(self, n_bytes):
+        n = max(0, int(n_bytes or 0))
+        if n <= 0:
+            return
+        mk = self._month_key()
+        with self._cfg_lock:
+            usage = self.config.setdefault("monthly_usage", {})
+            # Retain only the last 3 months in config
+            for old_k in sorted(list(usage.keys()))[:-3]:
+                if old_k != mk:
+                    usage.pop(old_k, None)
+            usage[mk] = max(0, int(usage.get(mk) or 0)) + n
+            try:
+                self._save_config()
+            except Exception:
+                pass
+
+    def _is_monthly_cap_reached(self):
+        with self._cfg_lock:
+            cap_gb = int(self.config.get("monthly_bandwidth_cap_gb") or 0)
+        if cap_gb <= 0:
+            return False
+        return self._get_monthly_uploaded_bytes() >= cap_gb * 1024 * 1024 * 1024
+
+    @staticmethod
+    def _tmp_used_bytes():
+        tmp_root = tempfile.gettempdir()
+        total = 0
+        try:
+            for root, _dirs, files in os.walk(tmp_root):
+                for fn in files:
+                    try:
+                        total += os.path.getsize(os.path.join(root, fn))
+                    except OSError:
+                        pass
+        except Exception:
+            pass
+        return total
+
+    @staticmethod
+    def _cleanup_stale_tmp_dirs(exclude_dir=None):
+        tmp_root = tempfile.gettempdir()
+        excl = os.path.abspath(exclude_dir) if exclude_dir else None
+        try:
+            for fn in os.listdir(tmp_root):
+                if not fn.startswith("sestompe_") or fn in ("sestompe_live", "sestompe_previews"):
+                    continue
+                full = os.path.join(tmp_root, fn)
+                if excl and os.path.abspath(full) == excl:
+                    continue
+                if os.path.isdir(full):
+                    shutil.rmtree(full, ignore_errors=True)
+                elif fn.startswith("sestompe_concat_") and fn.endswith(".txt"):
+                    try:
+                        os.remove(full)
+                    except OSError:
+                        pass
+        except Exception:
+            pass
+
     def get_enabled_destinations(self):
         with self._cfg_lock:
             c = self.config
@@ -444,6 +578,7 @@ class BackupManager:
             if self._started:
                 return
             self._started = True
+            self._cleanup_stale_tmp_dirs()
             t_work = threading.Thread(target=self._worker_loop, daemon=True, name="sestompe-backup-worker")
             t_scan = threading.Thread(target=self._scanner_loop, daemon=True, name="sestompe-backup-scanner")
             t_work.start()
@@ -483,6 +618,7 @@ class BackupManager:
         next_in = 0
         if cfg["enabled"] and self._last_scan_at > 0:
             next_in = max(0, int((self._last_scan_at + interval_sec) - time.time()))
+        used_bytes = self._get_monthly_uploaded_bytes()
 
         return {
             "ok": True,
@@ -493,6 +629,9 @@ class BackupManager:
             "recentJobs": recent,
             "ledgerCount": ledger_count,
             "ledgerSummary": ledger_summary,
+            "monthlyUploadedBytes": used_bytes,
+            "monthlyUploadedGB": round(used_bytes / (1024 ** 3), 2),
+            "monthlyCapGB": int(cfg.get("monthly_bandwidth_cap_gb") or 0),
             "logs": list(self.logs)[:60],
             "lastScanAt": datetime.fromtimestamp(self._last_scan_at, timezone.utc).isoformat().replace("+00:00", "Z")
             if self._last_scan_at
@@ -758,35 +897,11 @@ class BackupManager:
 
         auto_backfill = bool(self.config.get("auto_backfill_existing"))
         min_dur = int(self.config.get("min_duration_sec") or 0)
-        cutoff_dt = datetime.now(timezone.utc) - timedelta(hours=72)
+        backfill_hours = max(1, int(self.config.get("backfill_hours") or 12))
+        max_new_per_scan = max(1, int(self.config.get("max_new_per_scan") or 3))
+        cutoff_dt = datetime.now(timezone.utc) - timedelta(hours=backfill_hours)
         new_queued = 0
         scanned_creators = 0
-
-        if auto_backfill:
-            for creator in tracked:
-                if creator.get("autoRecord") is False:
-                    continue
-                username = (creator.get("username") or "").strip().lstrip("@")
-                plat = (creator.get("platform") or "tiktok").strip().lower()
-                if not username:
-                    continue
-                scanned_creators += 1
-                try:
-                    res = self.fetch_profile_fn(platform=plat, username=username, sort="createdAt:desc", page=1, batch_pages=1)
-                    items = res.get("items") or []
-                    for it in items:
-                        if self.config.get("only_finished", True) and it.get("isLive"):
-                            continue
-                        if float(it.get("totalDuration") or 0) < min_dur:
-                            continue
-                        cdt = _parse_iso(it.get("createdAt"))
-                        if cdt and cdt < cutoff_dt:
-                            continue
-                        enq = self.enqueue_recording(it, force=False, target_destinations=dests)
-                        if enq.get("queued"):
-                            new_queued += 1
-                except Exception as e:
-                    self.log("warn", f"Yayıncı tarama uyarısı (@{username}): {e}")
 
         # Always enqueue any completed local/cloud FFmpeg recordings missing any destination with priority
         if self.list_local_recordings_fn:
@@ -798,10 +913,59 @@ class BackupManager:
             except Exception as e:
                 self.log("warn", f"Yerel kayıt yedek tarama uyarısı: {e}")
 
+        if auto_backfill:
+            if respect_auto_flag and self._is_monthly_cap_reached():
+                now_ts = time.time()
+                if (now_ts - self._last_cap_warn_at) > 3600:
+                    self._last_cap_warn_at = now_ts
+                    used_gb = self._get_monthly_uploaded_bytes() / (1024 ** 3)
+                    cap_gb = int(self.config.get("monthly_bandwidth_cap_gb") or 0)
+                    self.log(
+                        "warn",
+                        f"Aylık kota koruma limiti doldu ({used_gb:.2f} GB / {cap_gb} GB). Kota taşmasını önlemek için otomatik arşiv taraması duraklatıldı.",
+                    )
+            else:
+                candidates = []
+                for creator in tracked:
+                    if creator.get("autoRecord") is False:
+                        continue
+                    username = (creator.get("username") or "").strip().lstrip("@")
+                    plat = (creator.get("platform") or "tiktok").strip().lower()
+                    if not username:
+                        continue
+                    scanned_creators += 1
+                    try:
+                        res = self.fetch_profile_fn(platform=plat, username=username, sort="createdAt:desc", page=1, batch_pages=1)
+                        items = res.get("items") or []
+                        for it in items:
+                            if self.config.get("only_finished", True) and it.get("isLive"):
+                                continue
+                            if float(it.get("totalDuration") or 0) < min_dur:
+                                continue
+                            cdt = _parse_iso(it.get("createdAt"))
+                            if cdt and cdt < cutoff_dt:
+                                continue
+                            did = str(it.get("documentId") or "").strip()
+                            if not did or not self._missing_destinations_for(did, dests, force=False):
+                                continue
+                            candidates.append(it)
+                    except Exception as e:
+                        self.log("warn", f"Yayıncı tarama uyarısı (@{username}): {e}")
+
+                candidates.sort(key=lambda x: str(x.get("createdAt") or ""), reverse=True)
+                queued_cloud = 0
+                for it in candidates:
+                    if queued_cloud >= max_new_per_scan:
+                        break
+                    enq = self.enqueue_recording(it, force=False, target_destinations=dests)
+                    if enq.get("queued"):
+                        queued_cloud += 1
+                        new_queued += 1
+
         if new_queued > 0:
             self.log("info", f"Otomatik tarama tamamlandı ({scanned_creators} yayıncı): {new_queued} yeni yayın yedekleme kuyruğuna alındı.")
         elif not respect_auto_flag or not self.logs:
-            mode_note = "Bulut arşiv oto-tarama aktif" if auto_backfill else "Bulut arşiv oto-tarama kapalı"
+            mode_note = f"Bulut arşiv oto-tarama aktif ({backfill_hours}sa)" if auto_backfill else "Bulut arşiv oto-tarama kapalı"
             self.log("info", f"Tarama tamamlandı ({scanned_creators}/{len(tracked)} yayıncı · {mode_note}): yeni yayın bulunamadı.")
 
     def send_telegram_notice(self, html_text):
@@ -882,10 +1046,27 @@ class BackupManager:
                 attempts = int(job.get("attempts") or 0) + 1
                 job["attempts"] = attempts
                 el = err_s.lower()
-                is_perm = any(k in el for k in ("iptal", "geçersiz", "not found", "chat not found", "yerel video dosyası bulunamadı"))
-                if not is_perm and attempts < 3 and not job.get("cancelRequested"):
+                is_large = (job.get("actualSizeBytes") or job.get("totalSizeBytes") or 0) > 200 * 1024 * 1024
+                max_attempts = 2 if is_large else 3
+                is_perm = any(
+                    k in el
+                    for k in (
+                        "iptal",
+                        "geçersiz",
+                        "not found",
+                        "not-found",
+                        "403",
+                        "404",
+                        "410",
+                        "/tmp",
+                        "limitini",
+                        "chat not found",
+                        "yerel video dosyası bulunamadı",
+                    )
+                )
+                if not is_perm and attempts < max_attempts and not job.get("cancelRequested"):
                     delay_s = 15 if attempts == 1 else 45
-                    self.log("warn", f"Yedekleme {delay_s}sn sonra tekrar denenecek ({attempts}/3): @{job['username']} {job['documentId']}")
+                    self.log("warn", f"Yedekleme {delay_s}sn sonra tekrar denenecek ({attempts}/{max_attempts}): @{job['username']} {job['documentId']}")
                     threading.Timer(delay_s, self._requeue_retry, args=(dict(job),)).start()
             finally:
                 job["finishedAt"] = _now_iso()
@@ -912,7 +1093,15 @@ class BackupManager:
         with requests.get(url, headers={"User-Agent": self.user_agent}, stream=True, timeout=(15, 180)) as r:
             r.raise_for_status()
             total = int(r.headers.get("Content-Length") or 0)
+            if _TMP_CAP_BYTES > 0 and total > 0:
+                used = self._tmp_used_bytes()
+                hard_ceil = _TMP_CAP_BYTES + 140 * 1024 * 1024
+                if (used + total) > hard_ceil:
+                    raise RuntimeError(
+                        f"Video boyutu ({_fmt_bytes(total)}) sunucu /tmp limitini aşıyor (kullanılan: {_fmt_bytes(used)})"
+                    )
             done = 0
+            last_tmp_chk = 0
             with open(dst_path, "wb") as f:
                 for chunk in r.iter_content(chunk_size=512 * 1024):
                     if job:
@@ -921,6 +1110,13 @@ class BackupManager:
                         continue
                     f.write(chunk)
                     done += len(chunk)
+                    if _TMP_CAP_BYTES > 0 and (done - last_tmp_chk) >= 16 * 1024 * 1024:
+                        last_tmp_chk = done
+                        used = self._tmp_used_bytes()
+                        if used > (_TMP_CAP_BYTES + 140 * 1024 * 1024):
+                            raise RuntimeError(
+                                f"İndirme sırasında sunucu /tmp kotası koruma sınırına ulaştı ({_fmt_bytes(used)})"
+                            )
                     if job and total > 0:
                         pct = base_pct + (done / total) * span_pct
                         self._update_job(job, percent=pct, detail=f"{label}: {_fmt_bytes(done)} / {_fmt_bytes(total)}")
@@ -964,8 +1160,8 @@ class BackupManager:
         p2 = os.path.join(tmp_dir, f"{base}_b{depth}.mp4")
 
         for cmd_args in (
-            ["-ss", "0", "-t", f"{half:.3f}", "-i", seg_path, "-c", "copy", "-reset_timestamps", "1", "-movflags", "+faststart", p1],
-            ["-ss", f"{half:.3f}", "-i", seg_path, "-c", "copy", "-reset_timestamps", "1", "-movflags", "+faststart", p2],
+            ["-threads", "1", "-ss", "0", "-t", f"{half:.3f}", "-i", seg_path, "-c", "copy", "-reset_timestamps", "1", "-movflags", "+faststart", p1],
+            ["-threads", "1", "-ss", f"{half:.3f}", "-i", seg_path, "-c", "copy", "-reset_timestamps", "1", "-movflags", "+faststart", p2],
         ):
             subprocess.run([self.ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y"] + cmd_args, check=True)
 
@@ -984,6 +1180,13 @@ class BackupManager:
         if not self.ffmpeg_bin or not os.path.exists(self.ffmpeg_bin):
             raise RuntimeError("Dosya bölme için FFmpeg bulunamadı")
 
+        if _TMP_CAP_BYTES > 0:
+            used_now = self._tmp_used_bytes()
+            if (used_now + total_bytes) > (_TMP_CAP_BYTES + 180 * 1024 * 1024):
+                raise RuntimeError(
+                    f"Parça bölme işlemi /tmp limitini aşıyor ({_fmt_bytes(used_now)} + {_fmt_bytes(total_bytes)})"
+                )
+
         dur = self._probe_duration(full_path, duration_sec)
         if dur <= 0:
             dur = max(60.0, total_bytes / (400 * 1024))
@@ -999,6 +1202,8 @@ class BackupManager:
                 "-hide_banner",
                 "-loglevel",
                 "error",
+                "-threads",
+                "1",
                 "-y",
                 "-i",
                 full_path,
@@ -1032,12 +1237,172 @@ class BackupManager:
             safe_parts.extend(self._bisect_if_oversized(sp, max_bytes, tmp_dir, depth=0))
         return safe_parts
 
+    def _concat_parts_lossless(self, part_files, dst_mp4, tmp_dir):
+        if len(part_files) == 1:
+            os.replace(part_files[0], dst_mp4)
+            return
+        if not self.ffmpeg_bin or not os.path.exists(self.ffmpeg_bin):
+            raise RuntimeError("Çoklu parçayı birleştirmek için FFmpeg bulunamadı")
+        concat_txt = os.path.join(tmp_dir, f"concat_{uuid.uuid4().hex[:6]}.txt")
+        with open(concat_txt, "w", encoding="utf-8") as cf:
+            cf.write("ffconcat version 1.0\n")
+            for pf in part_files:
+                safe_p = pf.replace("\\", "/").replace("'", "'\\''")
+                cf.write(f"file '{safe_p}'\n")
+        try:
+            subprocess.run(
+                [
+                    self.ffmpeg_bin,
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-threads",
+                    "1",
+                    "-y",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    concat_txt,
+                    "-c",
+                    "copy",
+                    "-movflags",
+                    "+faststart",
+                    dst_mp4,
+                ],
+                check=True,
+            )
+        finally:
+            try:
+                if os.path.exists(concat_txt):
+                    os.remove(concat_txt)
+            except Exception:
+                pass
+        for pf in list(part_files):
+            if os.path.abspath(pf) != os.path.abspath(dst_mp4) and os.path.exists(pf):
+                try:
+                    os.remove(pf)
+                except Exception:
+                    pass
+
+    def _process_multipart_telegram_batches(self, job, urls, tmp_dir):
+        """Stream multi-part archives to Telegram in <=520 MB batches so /tmp never nears Render's 2 GB cap."""
+        doc_id = job["documentId"]
+        username = job["username"]
+        plat = job["platform"]
+
+        thumb_path = None
+        thumb_url = job.get("posterUrl") or job.get("previewUrl")
+        if thumb_url and str(thumb_url).startswith("http"):
+            try:
+                tp = os.path.join(tmp_dir, "thumb.jpg")
+                rt = requests.get(thumb_url, headers={"User-Agent": self.user_agent}, timeout=12)
+                if rt.status_code == 200 and len(rt.content) > 512:
+                    with open(tp, "wb") as tf:
+                        tf.write(rt.content)
+                    thumb_path = tp
+            except Exception:
+                pass
+
+        batch_parts = []
+        batch_bytes = 0
+        batch_num = 0
+        total_uploaded_bytes = 0
+        all_msg_ids = []
+        last_mode = "mtproto-2gb"
+        n_urls = len(urls)
+        max_batch_bytes = 520 * 1024 * 1024
+
+        def _flush_batch():
+            nonlocal batch_num, batch_bytes, total_uploaded_bytes, last_mode
+            if not batch_parts:
+                return
+            batch_num += 1
+            batch_file = os.path.join(tmp_dir, f"batch_{batch_num:03d}.mp4")
+            try:
+                if len(batch_parts) == 1:
+                    os.replace(batch_parts[0], batch_file)
+                    batch_parts.clear()
+                else:
+                    self._update_job(job, stage="merging", detail=f"Bölüm {batch_num} birleştiriliyor...")
+                    self._concat_parts_lossless(batch_parts, batch_file, tmp_dir)
+                    batch_parts.clear()
+
+                b_size = os.path.getsize(batch_file) if os.path.exists(batch_file) else 0
+                if b_size <= 0:
+                    return
+                total_uploaded_bytes += b_size
+                b_job = dict(job)
+                b_job["duration"] = self._probe_duration(batch_file, 0)
+                base_p = min(92, 48 + int((batch_num - 1) * 8))
+                res = self._upload_telegram(b_job, batch_file, thumb_path, tmp_dir, base_p, 10)
+                last_mode = res.get("mode") or last_mode
+                for mid in res.get("messageIds") or []:
+                    all_msg_ids.append(mid)
+                self._add_monthly_uploaded_bytes(b_size)
+            finally:
+                batch_bytes = 0
+                for pf in list(batch_parts):
+                    try:
+                        if os.path.exists(pf):
+                            os.remove(pf)
+                    except Exception:
+                        pass
+                batch_parts.clear()
+                try:
+                    if os.path.exists(batch_file):
+                        os.remove(batch_file)
+                except Exception:
+                    pass
+
+        for idx, u in enumerate(urls):
+            self._check_cancelled(job)
+            pf = os.path.join(tmp_dir, f"src_part_{idx:03d}.mp4")
+            per_span = 45.0 / max(1, n_urls)
+            self._update_job(job, stage="downloading", detail=f"Parça {idx + 1}/{n_urls} indiriliyor...")
+            self._download_file(
+                u,
+                pf,
+                job=job,
+                base_pct=5 + idx * per_span,
+                span_pct=per_span,
+                label=f"Parça {idx + 1}/{n_urls}",
+            )
+            batch_parts.append(pf)
+            batch_bytes += os.path.getsize(pf) if os.path.exists(pf) else 0
+
+            near_tmp_cap = _TMP_CAP_BYTES > 0 and self._tmp_used_bytes() >= 950 * 1024 * 1024
+            if batch_bytes >= max_batch_bytes or near_tmp_cap or idx == (n_urls - 1):
+                _flush_batch()
+
+        if not all_msg_ids:
+            raise RuntimeError("Telegram parça yüklemesi çıktı üretmedi")
+
+        job["actualSizeBytes"] = total_uploaded_bytes
+        final_res = {
+            "ok": True,
+            "mode": last_mode,
+            "parts": len(all_msg_ids),
+            "messageIds": all_msg_ids,
+            "at": _now_iso(),
+        }
+        self._record_ledger_result(job, "telegram", final_res)
+        self._update_job(job, stage="done", percent=100, detail=f"Kalıcı yedeklendi (telegram · {len(all_msg_ids)} parça)")
+        self.log("info", f"Yedekleme tamamlandı: @{username} ({plat}) · {_fmt_bytes(total_uploaded_bytes)} ({len(all_msg_ids)} parça) -> telegram")
+        if self.on_upload_complete_fn:
+            try:
+                self.on_upload_complete_fn(doc_id)
+            except Exception:
+                pass
+
     def _process_job(self, job):
         doc_id = job["documentId"]
         username = job["username"]
         plat = job["platform"]
 
         tmp_dir = tempfile.mkdtemp(prefix=f"sestompe_{doc_id}_")
+        self._cleanup_stale_tmp_dirs(exclude_dir=tmp_dir)
         local_src = job.get("localFilePath") or ""
         if (not local_src or not os.path.exists(local_src)) and doc_id.startswith("direct_") and self.resolve_local_file_fn:
             try:
@@ -1054,6 +1419,7 @@ class BackupManager:
             self._update_job(job, stage="skipped", percent=100, detail="Yerel MP4 artık diskte değil (atlandı)")
             return
         try:
+            dests = list(job.get("destinations") or [])
             if is_local_mode:
                 full_path = local_src
                 exact_dur = float(job.get("duration") or 0)
@@ -1070,6 +1436,11 @@ class BackupManager:
 
                 exact_dur = float(info.get("exactDuration") or job.get("duration") or 0)
                 job["duration"] = exact_dur
+
+                est_bytes = int(job.get("totalSizeBytes") or 0)
+                if dests == ["telegram"] and len(urls) > 1 and (len(urls) >= 3 or est_bytes > 520 * 1024 * 1024 or est_bytes == 0):
+                    self._process_multipart_telegram_batches(job, urls, tmp_dir)
+                    return
 
                 full_path = os.path.join(tmp_dir, f"sestompe_{username}_{doc_id}.mp4")
                 self._update_job(job, stage="downloading", percent=5, detail=f"İndiriliyor ({len(urls)} parça)...")
@@ -1094,37 +1465,7 @@ class BackupManager:
 
                     self._check_cancelled(job)
                     self._update_job(job, stage="merging", percent=42, detail="Parçalar kayıpsız birleştiriliyor...")
-                    if not self.ffmpeg_bin or not os.path.exists(self.ffmpeg_bin):
-                        raise RuntimeError("Çoklu parçayı birleştirmek için FFmpeg bulunamadı")
-
-                    concat_txt = os.path.join(tmp_dir, "concat.txt")
-                    with open(concat_txt, "w", encoding="utf-8") as cf:
-                        cf.write("ffconcat version 1.0\n")
-                        for pf in part_files:
-                            safe_p = pf.replace("\\", "/").replace("'", "'\\''")
-                            cf.write(f"file '{safe_p}'\n")
-
-                    subprocess.run(
-                        [
-                            self.ffmpeg_bin,
-                            "-hide_banner",
-                            "-loglevel",
-                            "error",
-                            "-y",
-                            "-f",
-                            "concat",
-                            "-safe",
-                            "0",
-                            "-i",
-                            concat_txt,
-                            "-c",
-                            "copy",
-                            "-movflags",
-                            "+faststart",
-                            full_path,
-                        ],
-                        check=True,
-                    )
+                    self._concat_parts_lossless(part_files, full_path, tmp_dir)
 
             if not os.path.exists(full_path) or os.path.getsize(full_path) == 0:
                 raise RuntimeError("Video dosyası boş")
@@ -1150,7 +1491,6 @@ class BackupManager:
                     pass
 
             # Upload to each target destination
-            dests = list(job.get("destinations") or [])
             dest_results = {}
             per_dest_span = 50.0 / max(1, len(dests))
             retry_after_sec = 0
@@ -1176,6 +1516,8 @@ class BackupManager:
                         res = {"ok": False, "error": str(de), "at": _now_iso()}
                         self.log("error", f"{dest} yükleme hatası (@{username} {doc_id}): {de}")
 
+                if isinstance(res, dict) and res.get("ok"):
+                    self._add_monthly_uploaded_bytes(file_size)
                 dest_results[dest] = res
                 self._record_ledger_result(job, dest, res)
 
@@ -1203,6 +1545,7 @@ class BackupManager:
                 raise RuntimeError(first_err)
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
+            gc.collect()
 
     def _record_ledger_result(self, job, dest, res):
         doc_id = job["documentId"]
