@@ -14,9 +14,19 @@ services:
       - key: PYTHONUNBUFFERED
         value: "1"
       - key: DIRECT_MAX_CONCURRENT
-        value: "3"
+        value: "2"
+      - key: DIRECT_ROLL_MB
+        value: "450"
+      - key: DIRECT_MAX_DISK_MB
+        value: "900"
       - key: DIRECT_DELETE_AFTER_VAULT
         value: "1"
+      - key: BACKUP_BACKFILL_HOURS
+        value: "12"
+      - key: BACKUP_MAX_NEW_PER_SCAN
+        value: "3"
+      - key: BACKUP_MONTHLY_CAP_GB
+        value: "80"
       - key: SESTOMPE_SECRET
         generateValue: true
       - key: SESTOMPE_ADMIN_PASS
