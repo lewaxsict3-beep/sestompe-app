@@ -273,6 +273,7 @@
               <span class="badge" id="apiTgStatusBadge">Telegram: ...</span>
               <span class="badge" id="apiGdStatusBadge">Drive: ...</span>
               <span class="badge badge-mono" id="apiLedgerBadge">0 Video</span>
+              <span class="badge badge-mono" id="apiQuotaBadge">Kota: 0 / 80 GB</span>
               <span class="badge" id="apiQueueBadge">Kuyruk: 0</span>
             </div>
           </div>
@@ -302,7 +303,7 @@
             <strong style="font-size:13px">Genel Oto-Yedekleme &amp; 7/24 Canlı Kayıt Ayarları</strong>
             <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:10px">
               <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiBackupEnabled"> 7/24 Otomatik Yedekleme Aktif</label>
-              <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiAutoBackfill"> Bulut Arşiv Oto-Tarama (Son 72 saatteki biten yayınları otomatik Telegram'a gönder)</label>
+              <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiAutoBackfill"> Bulut Arşiv Oto-Tarama (Son saatlerde biten yeni yayınları otomatik Telegram'a gönder)</label>
               <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiOnlyFinished"> Sadece Biten Yayınları Gönder</label>
               <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiDirectEnabled"> 7/24 Canlı FFmpeg Oto-Kayıt</label>
               <label class="switch-label" style="font-size:12.5px"><input type="checkbox" id="apiDirectDeleteAfter"> Yükleme Sonrası Sunucudan Sil</label>
@@ -322,7 +323,19 @@
               </div>
               <div class="api-field">
                 <label for="apiDirectMaxConc">Eşzamanlı Kayıt Limiti (0 = Sınırsız)</label>
-                <input id="apiDirectMaxConc" type="number" min="0" max="50" class="vault-input" value="0">
+                <input id="apiDirectMaxConc" type="number" min="0" max="50" class="vault-input" value="2">
+              </div>
+              <div class="api-field">
+                <label for="apiBackfillHours">Geçmiş Tarama Penceresi (saat)</label>
+                <input id="apiBackfillHours" type="number" min="1" max="168" class="vault-input" value="12">
+              </div>
+              <div class="api-field">
+                <label for="apiMaxNewPerScan">Tarama Başına Maks. Video</label>
+                <input id="apiMaxNewPerScan" type="number" min="1" max="50" class="vault-input" value="3">
+              </div>
+              <div class="api-field">
+                <label for="apiMonthlyCapGb">Aylık Kota Koruma Limiti (GB · 0 = Sınırsız)</label>
+                <input id="apiMonthlyCapGb" type="number" min="0" max="5000" class="vault-input" value="80">
               </div>
             </div>
           </div>
@@ -1060,6 +1073,13 @@ async function loadAdminApiStatus(forceHydrate = false) {
       gdBadge.className = gdActive ? 'badge badge-emerald' : 'badge';
     }
     if (ledBadge) ledBadge.textContent = `${jb.ledgerCount || 0} Yedekli Video`;
+    const quotaBadge = document.getElementById('apiQuotaBadge');
+    if (quotaBadge) {
+      const usedGb = Number(jb.monthlyUploadedGB || 0).toFixed(2);
+      const capGb = Number(jb.monthlyCapGB || 0);
+      quotaBadge.textContent = capGb > 0 ? `Bu Ay: ${usedGb} / ${capGb} GB` : `Bu Ay: ${usedGb} GB (Sınırsız)`;
+      quotaBadge.className = (capGb > 0 && Number(usedGb) >= capGb) ? 'badge badge-live' : 'badge badge-mono';
+    }
     const qLen = (jb.queue || []).length + (jb.activeJob ? 1 : 0);
     if (qBadge) {
       qBadge.textContent = `Kuyruk: ${qLen}`;
@@ -1095,6 +1115,9 @@ async function loadAdminApiStatus(forceHydrate = false) {
       document.getElementById('apiOnlyFinished').checked = cfg.only_finished !== false;
       document.getElementById('apiScanMin').value = cfg.scan_interval_minutes || 3;
       document.getElementById('apiMinDur').value = cfg.min_duration_sec ?? 5;
+      document.getElementById('apiBackfillHours').value = cfg.backfill_hours || 12;
+      document.getElementById('apiMaxNewPerScan').value = cfg.max_new_per_scan || 3;
+      document.getElementById('apiMonthlyCapGb').value = cfg.monthly_bandwidth_cap_gb ?? 80;
 
       document.getElementById('apiDirectEnabled').checked = dcfg.auto_record_enabled !== false;
       document.getElementById('apiDirectDeleteAfter').checked = Boolean(dcfg.delete_local_after_vault);
@@ -1150,6 +1173,9 @@ async function saveAdminApiConfig(silentToast = false) {
       only_finished: document.getElementById('apiOnlyFinished').checked,
       scan_interval_minutes: parseInt(document.getElementById('apiScanMin').value || '3', 10),
       min_duration_sec: parseInt(document.getElementById('apiMinDur').value || '5', 10),
+      backfill_hours: parseInt(document.getElementById('apiBackfillHours').value || '12', 10),
+      max_new_per_scan: parseInt(document.getElementById('apiMaxNewPerScan').value || '3', 10),
+      monthly_bandwidth_cap_gb: parseInt(document.getElementById('apiMonthlyCapGb').value ?? '80', 10),
       telegram: {
         enabled: document.getElementById('apiTgEnabled').checked,
         send_notifications: document.getElementById('apiTgNotif').checked,
